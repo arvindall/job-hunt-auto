@@ -1,3 +1,4 @@
+<!-- AGENTS.md v1.1 | Last reviewed: 2026-12-06 | job-hunt (public repo) -->
 # AGENTS.md: job-hunt
 
 Project rules for coding agents. Read this first. Keep it short and update it when the project changes.
@@ -44,10 +45,22 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Record every call: model, prompt version, tokens, cache use, cost. Cache identical inputs by content hash.
 - Any generated claim must be checkable against the source files. Add a programmatic check where possible.
 
+## Working method
+- Plan first for anything non-trivial: 3 or more steps, or any change to architecture, prompts, scoring or workflow JSON. Skip planning for typo and comment fixes, version bumps and anything the request fully specifies. If work goes sideways, stop and re-plan.
+- For a significant change, state WHY (the goal), HOW (the implementation), WHAT (a checkable definition of done) and RISKS (failure modes, side effects, rollback). Prefix anything that could lose data, leak a secret or spend money with `CRITICAL:`.
+- Stability over novelty: no new library or pattern without a stated reason. Heavy dependencies (chromadb, sentence-transformers, pandas, groq) belong in an optional extra, not the core install.
+- Bug reports: fix them without asking for hand-holding, but inside the safety rules. Debug in order: reproduce and check `git log`; compare working against broken; isolate the smallest input or change that flips the result; confirm with real data before saying "root cause".
+- Never make a failing test, validator or threshold pass by editing or deleting it, loosening a cutoff or hard-coding the expected value. Fix the code, or say the check is wrong and why.
+- Start a fresh session between unrelated tasks, delegate large research to a subagent, and restart with the problem restated after 3 or more corrections on the same issue.
+
 ## Testing and verification
 - There are no tests yet. New code gets tests under `tests/` and runs them before commit. Add golden fixtures before refactoring existing behaviour (job scoring, prompt building).
 - Evaluate LLM features on a small labelled set (good, bad and neutral cases, misspellings, injection attempts) and report accuracy and cost.
-- Do not claim something works without running it.
+- Do not claim something works without running it. Show the output or the diff.
+- Before reporting something as missing, check whether it exists under another name or in another place. A clean grep is not proof.
+- Findings from tools, linters or reviewers are claims to verify, not evidence. Read the code that guards the path before agreeing or disagreeing about reachability or impact.
+- Run a security pass when a diff touches tokens or credentials, webhook or request handling, or external text that is parsed, rendered or put into a prompt. Verify each finding in the code. A problem the diff introduces blocks the commit until it is fixed or explicitly accepted.
+- Before anything goes to a third party (resume, application, email), check every figure and claim against the source files.
 
 ## Known issues (checked 2026-12-06)
 - Duplicate `tailor_resume.py` and two master resumes (root and `resume-tailoring/`).
@@ -56,6 +69,15 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - `workflows/ leetcode_sync/` has a leading space in its folder name and its JSON did not parse.
 - Webhook authentication and rate limiting are unverified. Token and cost logging does not exist.
 
+## Lessons learned
+Add a line here after any correction from the owner: the rule, then the reason, so edge cases can be judged. Record approaches the owner endorsed as well as mistakes. If the same correction lands twice, make the earlier rule more specific. Keep entries free of personal data (this file is public).
+- Inspect remotes with credentials masked: `git remote get-url origin | sed -E 's#(https://)[^@/]+@#\1<hidden>@#'`. Reason: a plain `git remote -v` printed a token embedded in a URL.
+- Do not assume SSH works. Run a read-only `git ls-remote origin` before changing a remote. Reason: SSH auth failed here while HTTPS through `gh` worked, so switching to SSH would have broken pushes.
+
 ## Git
 - Commit messages: short imperative summary, then a blank line and `Co-Authored-By: Warp <agent@warp.dev>`.
+- Run the tests (once they exist) before committing and follow the existing commit-message style. Do not skip this for "quick" fixes.
 - Do not commit unless the owner asks.
+
+## Maintaining this file
+If a rule here is wrong or stale, propose an update and say why. Do it immediately when a path or tool named here stops resolving, when the same correction lands twice, or when a rule was skipped because it did not fit (it needs an exception, not a quiet bypass). Bump the version comment and the review date in the same edit.
