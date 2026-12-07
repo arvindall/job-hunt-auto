@@ -85,7 +85,8 @@ class _TierDefaults:
 
 
 # max_tokens bounds reasoning/thinking tokens plus the answer on both providers, so the
-# defaults leave generous headroom. Anthropic tiers have no temperature (rejected by 5.x).
+# defaults leave generous headroom. A tier's default temperature is dropped whenever its provider
+# is anthropic (Claude 5.x rejects it), whichever tier is routed there.
 _TIER_DEFAULTS = {
     ModelTier.CHEAP: _TierDefaults("groq", 0.1, 4_096, "low"),
     ModelTier.STANDARD: _TierDefaults("anthropic", None, 8_192, "medium"),
@@ -124,11 +125,14 @@ class ToolkitSettings:
             prefix = f"LLM_{tier.name}"
             defaults = _TIER_DEFAULTS[tier]
             effort = _text(values, f"{prefix}_EFFORT")
+            provider = _text(values, f"{prefix}_PROVIDER") or defaults.provider
             tiers[tier] = ModelConfig(
-                provider=_text(values, f"{prefix}_PROVIDER") or defaults.provider,
+                provider=provider,
                 model=_text(values, f"{prefix}_MODEL") or "",
                 temperature=_optional_float(
-                    values, f"{prefix}_TEMPERATURE", defaults.temperature
+                    values,
+                    f"{prefix}_TEMPERATURE",
+                    None if provider == "anthropic" else defaults.temperature,
                 ),
                 max_tokens=_integer(
                     values, f"{prefix}_MAX_TOKENS", defaults.max_tokens

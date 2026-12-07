@@ -115,6 +115,31 @@ class SettingsTests(unittest.TestCase):
             settings.model_for(ModelTier.STANDARD)
         self.assertIn("reject temperature", str(caught.exception))
 
+    def test_cheap_tier_on_anthropic_gets_no_default_temperature(self) -> None:
+        # The cheap tier defaults to temperature 0.1 for Groq. Claude rejects temperature, so
+        # pointing the cheap tier at Anthropic must not inherit that default.
+        cheap = self.settings({"LLM_CHEAP_PROVIDER": "anthropic"}).model_for(ModelTier.CHEAP)
+        self.assertEqual(cheap.provider, "anthropic")
+        self.assertIsNone(cheap.temperature)
+
+    def test_explicit_temperature_on_an_anthropic_cheap_tier_is_still_rejected(self) -> None:
+        settings = self.settings(
+            {"LLM_CHEAP_PROVIDER": "anthropic", "LLM_CHEAP_TEMPERATURE": "0.1"}
+        )
+        with self.assertRaises(ConfigError) as caught:
+            settings.model_for(ModelTier.CHEAP)
+        self.assertIn("reject temperature", str(caught.exception))
+
+    def test_default_temperature_follows_the_provider_not_just_the_tier(self) -> None:
+        groq_cheap = self.settings({"LLM_CHEAP_PROVIDER": "groq"}).model_for(ModelTier.CHEAP)
+        other_cheap = self.settings({"LLM_CHEAP_PROVIDER": "other"}).model_for(ModelTier.CHEAP)
+        groq_standard = self.settings({"LLM_STANDARD_PROVIDER": "groq"}).model_for(
+            ModelTier.STANDARD
+        )
+        self.assertEqual(groq_cheap.temperature, 0.1)
+        self.assertEqual(other_cheap.temperature, 0.1)
+        self.assertIsNone(groq_standard.temperature)
+
     def test_invalid_numbers_name_the_variable_but_not_the_value(self) -> None:
         with self.assertRaises(ConfigError) as caught:
             self.settings({"LLM_CHEAP_MAX_TOKENS": "hunter2"})
