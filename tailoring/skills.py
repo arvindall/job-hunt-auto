@@ -229,7 +229,9 @@ def skill_keys(text: str, context: str = "prose") -> frozenset[str]:
 
 
 def _canonical_phrase(part: str) -> str:
-    folded = " ".join(part.casefold().split()).strip(" .,;:")
+    # Trailing punctuation goes ("Go."), but a leading dot is part of the name (".NET", which
+    # skill_keys reads as ".net"): stripping it made every .NET requirement unmatchable.
+    folded = " ".join(part.casefold().split()).strip(" ,;:").rstrip(".").strip()
     if folded in PHRASE_ALIASES:
         return PHRASE_ALIASES[folded]
     if folded in LIST_ONLY_ALIASES:

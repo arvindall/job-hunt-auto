@@ -374,7 +374,7 @@ def estimate_cost(
     primary = settings.model_for(ModelTier.STANDARD)
     price = prices.lookup(primary.provider, primary.model)
     assert price is not None  # the loop above returned None otherwise
-    output = EXPECTED_TAILORING_OUTPUT_TOKENS * price.output
+    output = min(EXPECTED_TAILORING_OUTPUT_TOKENS, primary.max_tokens) * price.output  # never above the ceiling
     cold = cached * (price.cache_write if price.cache_write is not None else price.input) + fresh * price.input + output
     warm = cached * (price.cache_read if price.cache_read is not None else price.input) + fresh * price.input + output
     return TailoringCost(cached, calls, cold / 1e6, warm / 1e6, worst / 1e6)

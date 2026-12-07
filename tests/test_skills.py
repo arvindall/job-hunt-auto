@@ -178,10 +178,26 @@ class RequirementTests(unittest.TestCase):
             "JS": ("javascript",),
             "TCP/IP": ("tcp/ip",),
             "  Python  ": ("python",),
+            ".NET": (".net",),  # a leading dot is part of the name; it used to be stripped to "net"
+            "ASP.NET": (".net",),
+            "dotnet": (".net",),
+            "Go.": ("go",),  # a trailing full stop is punctuation
+            "Node.js.": ("nodejs",),
         }
         for skill, expected in cases.items():
             with self.subTest(skill=skill):
                 self.assertEqual(requirement_alternatives(skill), expected)
+
+    def test_a_skill_written_in_a_skills_list_satisfies_the_same_requirement(self):
+        # The two halves of matching (what a resume provides, what a job asks for) must agree on
+        # every spelling, or a skill the candidate has is reported as a gap.
+        for label in (
+            "Go", "Python", "C#", "C++", ".NET", "ASP.NET", "Node.js", "CI/CD", "Postgres", "K8s",
+            "Google Cloud", "Terraform", "SQL (Postgres, MySQL)", "AWS/GCP",
+        ):
+            with self.subTest(label=label):
+                alternatives = requirement_alternatives(label)
+                self.assertTrue(satisfied_by(alternatives, skill_keys(label, "list"), label), alternatives)
 
     def test_any_one_alternative_is_enough(self):
         self.assertTrue(satisfied_by(("aws", "gcp"), frozenset({"gcp"}), "gcp"))

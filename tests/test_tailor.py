@@ -658,6 +658,16 @@ class CostTests(unittest.TestCase):
         self.assertEqual(richer.max_calls, base.max_calls + 1)
         self.assertGreater(richer.worst_case_usd, base.worst_case_usd)
 
+    def test_the_expected_cost_never_exceeds_the_worst_case_even_with_a_small_max_tokens(self):
+        # Regression: the expectation assumes about 4,000 output tokens, which is more than a
+        # 1,000-token limit allows, so the expected figure once came out above the ceiling.
+        tiers = dict(self.settings().tiers)
+        tiers[ModelTier.STANDARD] = ModelConfig(FAKE, "std-model", max_tokens=300)
+        tiny = ToolkitSettings(tiers, Path("/unused/c"), Path("/unused/l"))
+        estimate = T.estimate_cost(tiny, self.prices, prefix_characters=30_000, job_prompt_characters=2_000)
+        self.assertLess(estimate.expected_cold_usd, estimate.worst_case_usd)
+        self.assertLess(estimate.expected_warm_usd, estimate.expected_cold_usd)
+
     def test_a_model_without_a_price_gives_no_estimate(self):
         self.assertIsNone(T.estimate_cost(self.settings(), PriceTable({}), prefix_characters=1, job_prompt_characters=1))
         self.assertIsNone(T.estimate_extraction_cost(self.settings(), PriceTable({}), posting_characters=1))

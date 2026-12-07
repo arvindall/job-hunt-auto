@@ -426,6 +426,18 @@ class SummaryAndSkillsTests(unittest.TestCase):
         self.assertIn("Elixir", violations[0].message)
         self.assertIn("Pulumi", violations[0].message)
 
+    def test_a_dotted_skill_the_facts_list_is_accepted_in_the_skills_line(self):
+        # Regression: ".NET" was canonicalised to "net" on the requirement side, so a supported
+        # .NET skill was rejected as not in the facts.
+        source = fx.parse_master_resume(RESUME.replace("gRPC, FastAPI, Spring Boot", "gRPC, FastAPI, .NET"))
+        output = clean()
+        output["skills_line"] = "Go, .NET"
+        self.assertEqual(check(output, source=source), [])
+        output["skills_line"] = "Go, ASP.NET"
+        self.assertEqual(check(output, source=source), [])
+        output["skills_line"] = "Go, .NET, Elixir"
+        self.assertEqual(codes(check(output, source=source)), ["skill_not_in_facts"])
+
     def test_a_slash_pair_needs_only_one_side(self):
         output = clean()
         output["skills_line"] = "AWS/GCP, CI/CD"
