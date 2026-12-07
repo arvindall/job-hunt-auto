@@ -14,7 +14,8 @@ import re
 from .text_match import numbers_in_text
 
 # Bump when tokenize() or derive_numbers() change, so stored derived fields are regenerated.
-TOKEN_DERIVATION = "tokens-v1"
+# v2: numbers with an M or B scale, or the words thousand, million and billion, are expanded.
+TOKEN_DERIVATION = "tokens-v2"
 
 # A token is a run of letters and digits that may carry + and # (C++, C#), may be joined by
 # . / _ ' - (Node.js, CI/CD, front-end), or may start with a dot (.NET).

@@ -1,6 +1,6 @@
 {
   "schema": "facts-v1",
-  "derivation": "tokens-v1",
+  "derivation": "tokens-v2",
   "sources": {
     "master_resume.synthetic.md": {
       "sha256": "964d25147c3afed068a4db375e682c69af73e97e33490217222763a551c80cb2",
@@ -526,7 +526,7 @@
         "pipelines"
       ],
       "numbers": [
-        4.5
+        4500000.0
       ]
     },
     {
@@ -968,7 +968,7 @@
         "processing"
       ],
       "numbers": [
-        4.5
+        4500000.0
       ]
     },
     {

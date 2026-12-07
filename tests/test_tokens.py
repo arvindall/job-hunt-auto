@@ -59,8 +59,13 @@ class DeriveNumbersTests(unittest.TestCase):
     def test_sorted_unique(self):
         self.assertEqual(derive_numbers("3 services, 12 engineers, 3 regions"), (3.0, 12.0))
 
-    def test_version_is_a_stable_string(self):
-        self.assertEqual(TOKEN_DERIVATION, "tokens-v1")
+    def test_scales_are_expanded_so_unit_inflation_is_visible(self):
+        self.assertEqual(derive_numbers("4.5M events"), derive_numbers("4.5 million events"))
+        self.assertEqual(derive_numbers("4.5M events"), (4500000.0,))
+        self.assertNotEqual(derive_numbers("4.5M events"), derive_numbers("4.5B events"))
+
+    def test_version_names_the_current_rules(self):
+        self.assertEqual(TOKEN_DERIVATION, "tokens-v2")
 
 
 if __name__ == "__main__":

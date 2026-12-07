@@ -1,4 +1,4 @@
-<!-- AGENTS.md v1.5 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
+<!-- AGENTS.md v1.6 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
 # AGENTS.md: job-hunt
 
 Project rules for coding agents. Read this first. Keep it short and update it when the project changes.
@@ -11,7 +11,7 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 ## Layout
 - `resume-tailoring/`: tracked: `tailor_resume.py` (Anthropic API), `instructions.md` (operating rules), `CLAUDE.md`, `examples/` (placeholder templates). Local only and git-ignored: `master_resume.md` (canonical facts), `project_inventory.md`, `sample_tailored_resume_apple_backend.md` (style only), `current_job.md` (active job), `archive/`, `outputs/`.
 - `job_hunt_llm/`: shared LLM toolkit (model tiers with escalation and fallback, JSON contracts and validators, input guards, content-hash cache, cost ledger, price table). `scripts/`: `check_public_data.py` (scrubber), `smoke_llm.py`, `eval_job_records.py` and `build_fact_inventory.py`. `tests/`: `unittest` suite. `.githooks/pre-commit`: runs the scrubber. `.env.example` and `pyproject.toml` (optional extras `llm` and `retrieval`).
-- `tailoring/`: deterministic job-search logic with no LLM SDK imports (`text_match.py`, `tokens.py`, `skills.py`, `job_record.py`, `job_record_eval.py`, `facts.py`, `profile.py`, `resume_fit.py`). `tests/fixtures/jobs/` and `tests/fixtures/resume/`: synthetic postings, resume and inventory. Real derived data lives only in git-ignored `resume-tailoring/private/` (`facts.json`, `facts_review.md`, `profile.toml`); tracked templates are in `resume-tailoring/examples/`.
+- `tailoring/`: deterministic job-search logic with no LLM SDK imports (`text_match.py`, `tokens.py`, `skills.py`, `job_record.py`, `job_record_eval.py`, `facts.py`, `profile.py`, `resume_fit.py`, `fact_checker.py`). `tests/fixtures/jobs/` and `tests/fixtures/resume/`: synthetic postings, resume and inventory. Real derived data lives only in git-ignored `resume-tailoring/private/` (`facts.json`, `facts_review.md`, `profile.toml`); tracked templates are in `resume-tailoring/examples/`.
 - `workflows/`: n8n workflow JSON (job finder and scorer, interview logging, category fetcher). Tracked in part.
 - `webhooks/`, `leetcode-emailer/`, `solution-reviewer/`, `interview-auto/`: n8n workflows for the LeetCode loop and interview prep. Currently untracked.
 - `n8n-data/`: docker-compose and `.env` for n8n. Local only, git-ignored, never commit.
@@ -44,9 +44,10 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Reorder, condense and emphasize existing evidence. Keep employers and dates unchanged.
 - Facts are cited by id from `resume-tailoring/private/facts.json`. The inventory's "Use when JD asks for" lists are matching hints, never evidence; the parser keeps them out of the facts. Unknown sections and labels are skipped and reported, not guessed.
 - Skills are matched by canonical key (`tailoring/skills.py`), never by substring. The words Go, React, Spark, Node, Swift, Ruby, R and C count in prose only with technical evidence ("in Go", "React components"), so "react to incidents" and "go live" are not skills; in a skills list they always count. `resume_fit` reports hard constraints (work authorization per country, work mode, seniority, blocklists) as flags beside the score and gives no score for an empty must-have list or a low-confidence record.
+- Tailored output is accepted only when `tailoring/fact_checker.py` finds no violation. Each bullet cites facts from one job; its employer, role and dates equal that job's; its numbers come only from the cited facts (10K equals 10,000, and 4.5M is not 4.5B); the technologies and organisations it names must be in the facts. Project-inventory facts have no employer link, so they cannot back a job bullet.
 - Details: `resume-tailoring/instructions.md` and `resume-tailoring/CLAUDE.md`.
 
-## Conventions for new or changed LLM code (use `job_hunt_llm/`; local cleaning and an evaluation harness exist for job records in `tailoring/`; retrieval and fact checks are not built yet)
+## Conventions for new or changed LLM code (use `job_hunt_llm/`; local cleaning and an evaluation harness exist for job records, and `tailoring/fact_checker.py` checks tailored output against the facts; retrieval is not built yet)
 - Process locally first. Filter, clean and score with plain Python before any model call. Never send bulk records to an LLM.
 - Structured extraction: one JSON contract with "never invent values" and `null` fallbacks, low temperature (0.1 to 0.2), an early-exit validator (valid JSON, required keys, types, allowed values) and a bounded retry loop that fails gracefully instead of crashing.
 - Model tiers, not a fixed model: cheap model for extraction and classification, stronger model only where evaluation shows it is needed. Read model names from config or environment, never hard-code them in logic. Claude 5.x models reject `temperature`: set `effort` instead and keep it constant per tier, because changing it invalidates prompt-cache hits.

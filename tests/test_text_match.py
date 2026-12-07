@@ -75,6 +75,28 @@ class NumberTests(unittest.TestCase):
     def test_k_must_be_a_unit_not_the_start_of_a_word(self):
         self.assertEqual(numbers_in_text("5 kids"), {5.0})
 
+    def test_millions_and_billions_in_every_spelling_agree(self):
+        for text in ("4.5M", "4.5 million", "4.5 Million", "4,500,000", "$4.5M"):
+            with self.subTest(text=text):
+                self.assertEqual(numbers_in_text(text), {4500000.0})
+        self.assertEqual(numbers_in_text("2B users"), {2000000000.0})
+        self.assertEqual(numbers_in_text("1.5 billion"), {1500000000.0})
+        self.assertEqual(numbers_in_text("50 thousand"), {50000.0})
+        self.assertEqual(numbers_in_text("10M+ users"), {10000000.0})
+
+    def test_changing_the_unit_changes_the_number(self):
+        self.assertNotEqual(numbers_in_text("4.5M"), numbers_in_text("4.5B"))
+        self.assertNotEqual(numbers_in_text("4.5K"), numbers_in_text("4.5M"))
+
+    def test_lowercase_m_and_b_and_glued_units_are_not_scales(self):
+        self.assertEqual(numbers_in_text("5MB of logs"), {5.0})
+        self.assertEqual(numbers_in_text("5 mb and 3b"), {5.0, 3.0})
+        self.assertEqual(numbers_in_text("12 members"), {12.0})
+
+    def test_scaled_ranges(self):
+        found = numbers_in_text("1-2M requests")
+        self.assertTrue({1000000.0, 2000000.0} <= found)
+
     def test_number_appears_uses_expanded_values(self):
         self.assertTrue(number_appears("Pay is $140,000 a year", 140000))
         self.assertTrue(number_appears("Pay is 140k a year", 140000))
