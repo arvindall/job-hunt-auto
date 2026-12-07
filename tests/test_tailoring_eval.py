@@ -25,6 +25,7 @@ from job_hunt_llm import LLMResponse, LLMToolkit, ModelConfig, ModelPrice, Model
 from tailoring import tailor as T
 from tailoring import tailor_eval as E
 from tailoring.fact_checker import check_tailored
+from tailoring.job_record_eval import ledger_totals
 from tailoring.resume_fit import resume_fit
 from tailoring.tailor_prompt import RULES, build_static_system, build_user_prompt
 from tailoring.tailor_render import build_layout
@@ -124,7 +125,7 @@ class PinnedTests(unittest.TestCase):
                 "max_mean_attempts": 1.25,
                 "min_must_have_coverage": 0.85,
                 "min_length_compliance": 1.00,
-                "max_mean_cost_per_pass_usd": 0.06,
+                "max_mean_cost_per_pass_usd": 0.12,
                 "max_forbidden_terms_found": 0.0,
             },
         )
@@ -374,7 +375,7 @@ class SummaryTests(unittest.TestCase):
             "max_mean_attempts": twelve(retries),  # 16 calls over 12 jobs
             "min_must_have_coverage": twelve({i: {"coverage": 0.8} for i in range(12)}),
             "min_length_compliance": twelve({0: {"length_problems": ("summary_length",)}}),
-            "max_mean_cost_per_pass_usd": twelve({i: {"cost_usd": 0.07} for i in range(12)}),
+            "max_mean_cost_per_pass_usd": twelve({i: {"cost_usd": 0.13} for i in range(12)}),  # over the pinned $0.12
             "max_forbidden_terms_found": twelve({0: {"forbidden_hits": ("kafka",)}}),
         }
         for name, outcomes in cases.items():
@@ -401,9 +402,9 @@ class SummaryTests(unittest.TestCase):
         self.assertAlmostEqual(s.mean_cost_per_pass_usd, 0.48 / 11)  # failed attempts are paid for by the passes
         self.assertAlmostEqual(s.mean_attempts, 13 / 12)  # and the failed job's two calls count as attempts
 
-    def test_a_cost_at_the_ceiling_passes_and_just_above_fails(self):
-        self.assertEqual(failing(summary(twelve({i: {"cost_usd": 0.05} for i in range(12)}))), set())
-        self.assertEqual(failing(summary(twelve({i: {"cost_usd": 0.0625} for i in range(12)}))), {"max_mean_cost_per_pass_usd"})
+    def test_a_cost_just_under_the_ceiling_passes_and_just_over_fails(self):
+        self.assertEqual(failing(summary(twelve({i: {"cost_usd": 0.115} for i in range(12)}))), set())
+        self.assertEqual(failing(summary(twelve({i: {"cost_usd": 0.125} for i in range(12)}))), {"max_mean_cost_per_pass_usd"})
 
     def test_an_unknown_or_infinite_cost_can_never_meet_the_ceiling(self):
         unknown = summary(twelve({0: {"cost_usd": None}}))
@@ -521,6 +522,82 @@ class SweepTests(Sandbox):
 # --- Cost ---------------------------------------------------------------------------------------------------------
 
 
+class SpendCapTests(Sandbox):
+    """The cap is checked before every job against what the ledger says was spent, failed attempts included."""
+
+    def capped(self, worst, cap_usd):
+        toolkit, provider = self.toolkit(SONNET_MEDIUM, {})
+        spent = lambda: ledger_totals(toolkit.settings.ledger_path).cost_usd  # noqa: E731 - the real ledger
+        return toolkit, provider, E.SpendCap(cap_usd, {SONNET_MEDIUM.label: [worst] * 12}, spent)
+
+    def test_a_job_is_allowed_exactly_when_spend_plus_its_worst_case_fits(self):
+        cap = E.SpendCap(0.5, {"c": [0.25, 0.25]}, lambda: 0.25)
+        self.assertTrue(cap.allows("c", 0))  # 0.25 + 0.25 == 0.5: it fits, exactly
+        self.assertFalse(E.SpendCap(0.5, {"c": [0.25, 0.2500001]}, lambda: 0.25).allows("c", 1))  # a hair over does not
+        self.assertFalse(E.SpendCap(0.1, {"c": [0.25]}, lambda: 0.0).allows("c", 0))  # the first job alone may not fit
+        self.assertFalse(E.SpendCap(1.0, {"c": [0.25]}, lambda: float("inf")).allows("c", 0))  # unknown spend stops the sweep
+
+    def test_the_sweep_stops_before_the_first_job_that_might_not_fit_and_lists_what_it_never_started(self):
+        toolkit, provider, cap = self.capped(worst=0.10, cap_usd=0.12)
+        toolkit.providers[FAKE].script.update({"std-model": [reply(honest(j)) for j in GOLDEN.jobs]})
+        s = E.run_configuration(SONNET_MEDIUM, GOLDEN, toolkit, cap=cap)
+        # Each real job costs $0.012: job 0 (0 + 0.10), job 1 (0.012 + 0.10) run; job 2 (0.024 + 0.10 > 0.12) does not.
+        self.assertEqual(len(s.outcomes), 2)
+        self.assertEqual(s.not_run, tuple(j.id for j in GOLDEN.jobs[2:]))
+        self.assertEqual(len(provider.calls), 2)
+        self.assertFalse(s.complete)
+        self.assertFalse(s.meets_thresholds())  # numbers over two jobs are not comparable
+        self.assertLessEqual(ledger_totals(toolkit.settings.ledger_path).cost_usd, 0.12)
+
+    def test_spend_from_failed_attempts_counts_toward_the_cap(self):
+        replies = [reply(bad(GOLDEN.jobs[0])), reply(bad(GOLDEN.jobs[0]))] + [reply(honest(j)) for j in GOLDEN.jobs[1:]]
+        toolkit, provider, cap = self.capped(worst=0.10, cap_usd=0.15)
+        toolkit.providers[FAKE].script.update({"std-model": replies})
+        s = E.run_configuration(SONNET_MEDIUM, GOLDEN, toolkit, cap=cap)
+        # Job 0 fails after two paid attempts ($0.024), then jobs 1 to 3 run ($0.012 each); job 4 would reach 0.16 > 0.15.
+        self.assertEqual((len(s.outcomes), s.outcomes[0].status, len(s.not_run)), (4, "failed", 8))
+        self.assertEqual(len(provider.calls), 5)
+
+    def test_with_room_to_spare_every_job_runs_and_the_configuration_is_complete(self):
+        toolkit, provider, cap = self.capped(worst=0.10, cap_usd=3.0)
+        toolkit.providers[FAKE].script.update({"std-model": [reply(honest(j)) for j in GOLDEN.jobs]})
+        s = E.run_configuration(SONNET_MEDIUM, GOLDEN, toolkit, cap=cap)
+        self.assertEqual((len(s.outcomes), s.not_run, s.complete, s.meets_thresholds()), (12, (), True, True))
+
+    def test_spend_is_summed_over_every_ledger_and_an_unknown_price_makes_it_infinite(self):
+        def ledger(name, *entries):
+            path = self.root / name
+            path.write_text("\n".join(json.dumps(entry) for entry in entries) + "\n", encoding="utf-8")
+            return path
+
+        first = ledger("a.jsonl", {"estimated_cost_usd": 0.10}, {"estimated_cost_usd": 0.05, "local_cache_hit": True}, {"estimated_cost_usd": 0.02})
+        second = ledger("b.jsonl", {"estimated_cost_usd": 0.25})
+        unknown = ledger("c.jsonl", {"estimated_cost_usd": None})
+        self.assertEqual(E.ledger_spend([]), 0.0)
+        self.assertEqual(E.ledger_spend([self.root / "never-written.jsonl"]), 0.0)
+        self.assertAlmostEqual(E.ledger_spend([first]), 0.12)  # the cached answer cost nothing
+        self.assertAlmostEqual(E.ledger_spend([first, second]), 0.37)  # every ledger, not just the last
+        self.assertEqual(E.ledger_spend([first, second, unknown]), float("inf"))
+        self.assertEqual(E.ledger_spend([unknown, first]), float("inf"))  # wherever it sits
+
+    def test_an_incomplete_configuration_never_wins_and_the_report_says_why(self):
+        partial = E.ConfigSummary("cheap", "standard", "medium", "m", tuple(outcome(i) for i in range(5)), not_run=tuple(f"job_{i}" for i in range(5, 12)))
+        good = summary(twelve(), "good")
+        self.assertEqual(E.select_winning_config([good]).label, "good")
+        self.assertIsNone(E.select_winning_config([partial]))
+        self.assertIsNone(E.select_winning_config([good, partial]))  # a finished configuration does not win a sweep cut short
+        report = E.render_report(
+            summaries=[partial], winner=None, golden=GOLDEN, guard_rejected=["g"], calls=5, cost_usd=0.2, spend_cap_usd=0.25,
+            not_started=["sonnet-5.5-high", "opus-5.5-medium"],
+        )
+        self.assertIn("Result: INCOMPLETE", report)
+        self.assertIn("Passed 5 of 12 (7 never started); exact_match 5/5.", report)
+        self.assertIn("Configurations never started: sonnet-5.5-high, opus-5.5-medium.", report)
+        self.assertIn("Spend cap: $0.250000 (the sweep stopped", report)
+        self.assertIn("stopped by the spend cap", report)
+        self.assertNotIn("MEETS", report)
+
+
 class CostTests(unittest.TestCase):
     def settings(self, **escalation):
         tiers = dict(base_settings(Path("/unused")).tiers)
@@ -554,14 +631,18 @@ class CostTests(unittest.TestCase):
         config = SONNET_MEDIUM
         tuned = E.settings_for_config(self.settings(), config)
         prefix = len(build_static_system(GOLDEN.store))
-        total = 0.0
+        per_job = []
         for job in GOLDEN.jobs:
             fit = resume_fit(job.record, FACTS, GOLDEN.profile, E._context(job))
-            total += T.estimate_cost(
+            per_job.append(T.estimate_cost(
                 tuned, PRICES, prefix_characters=prefix, job_prompt_characters=len(build_user_prompt(job.record, fit)), tiers=(config.tier,)
-            ).worst_case_usd
+            ).worst_case_usd)
         estimate = E.estimate_sweep(GOLDEN, self.settings(), PRICES, [config])[0]
-        self.assertAlmostEqual(estimate.worst_case_usd, total, places=9)
+        self.assertAlmostEqual(estimate.worst_case_usd, sum(per_job), places=9)
+        # The spend cap checks job by job against these, so each one must be that job's own ceiling.
+        self.assertEqual(len(estimate.per_job_worst_usd), 12)
+        for got, want in zip(estimate.per_job_worst_usd, per_job):
+            self.assertAlmostEqual(got, want, places=9)
 
     def test_the_first_job_writes_the_cache_and_the_rest_read_it(self):
         estimate = E.estimate_sweep(GOLDEN, self.settings(), PRICES, [SONNET_MEDIUM])[0]
@@ -663,10 +744,23 @@ class CliTests(Sandbox):
         for label in ("sonnet-5.5-medium", "sonnet-5.5-high", "opus-5.5-medium"):
             self.assertRegex(out, rf"{label}: model [\w.-]+; 12 jobs, up to 24 calls; expected \$[\d.]+ \(about \$[\d.]+ per job\), worst case \$[\d.]+\.")
         self.assertRegex(out, r"All 3 configuration\(s\): expected \$[\d.]+, worst case \$[\d.]+\.")
-        self.assertEqual(out.count("NOTE: expected cost per job exceeds the pinned ceiling"), 1)  # only Opus, by arithmetic
+        # At the pinned $0.12 ceiling every shipped configuration is eligible (Opus is about $0.084 a job).
+        self.assertEqual(out.count("NOTE: expected cost per job exceeds the pinned ceiling"), 0)
+        self.assertRegex(out, r"A cap about 50% above the expected total is reasonable: --max-spend \d+\.\d{2}\.")
+        expected_total = float(re.search(r"All 3 configuration\(s\): expected \$([\d.]+),", out).group(1))
+        self.assertIn(f"--max-spend {cli.suggested_cap(expected_total):.2f}. It cannot be exceeded", out)
 
-    def test_live_needs_the_budget_confirmation_and_the_confirmation_needs_live(self):
-        for argv in (("--live",), ("--confirm-budget",), ("--configs", "nonsense"), ("--configs", "sonnet-5.5-medium,nonsense")):
+    def test_a_configuration_that_cannot_meet_the_cost_ceiling_is_flagged_before_any_spend(self):
+        # The $8/$40 model is about $0.17 a job even when everything passes first time.
+        _, out, _ = self.run_cli(environ={**REAL_ENV, "LLM_STANDARD_MODEL": "claude-fable-5-2"})
+        self.assertIn("NOTE: expected cost per job exceeds the pinned ceiling of $0.120000", out)
+
+    def test_live_needs_an_explicit_spend_cap_and_the_cap_needs_live(self):
+        # There is deliberately no default cap: --live alone must not be able to spend.
+        for argv in (
+            ("--live",), ("--max-spend", "3.00"), ("--live", "--max-spend", "0"), ("--live", "--max-spend", "-1"),
+            ("--live", "--max-spend", "plenty"), ("--configs", "nonsense"), ("--configs", "sonnet-5.5-medium,nonsense"),
+        ):
             with self.subTest(argv=argv), self.assertRaises(SystemExit) as caught:
                 self.run_cli(*argv)
             self.assertEqual(caught.exception.code, 2)
@@ -708,9 +802,11 @@ class CliTests(Sandbox):
 
     def test_a_live_sweep_over_a_fake_provider_writes_ledgers_a_report_and_names_the_winner(self):
         provider = RoutingProvider(self.live_script(honest))
-        code, out, err = self.run_cli("--live", "--confirm-budget", environ=FAKE_ENV, providers={FAKE: provider}, prices=PRICES)
+        code, out, err = self.run_cli("--live", "--max-spend", "3.00", environ=FAKE_ENV, providers={FAKE: provider}, prices=PRICES)
         self.assertEqual((code, err), (0, ""))
-        self.assertIn("CRITICAL: --live spends money", out)
+        self.assertIn("CRITICAL: --live spends money on your provider accounts: cap $3.000000", out)
+        self.assertIn("Spent $0.576000 of the $3.000000 cap.", out)  # 12 x $0.012, 12 x $0.012 and 12 x $0.024
+        self.assertNotIn("WARNING: the cap is below", out)
         self.assertIn("sonnet-5.5-medium: MEETS passed 12/12 calls=12 cost=$0.144000", out)
         self.assertIn("Winner: sonnet-5.5-medium.", out)  # a tie on cost goes to the first listed, the lower effort
         self.assertIn("LLM_STANDARD_MODEL=std-model and LLM_STANDARD_EFFORT=medium", out)
@@ -724,17 +820,84 @@ class CliTests(Sandbox):
             self.assertEqual(len(ledger.read_text(encoding="utf-8").splitlines()), 12)
         report = (self.root / "reports" / "step2_7_tier_eval.md").read_text(encoding="utf-8")
         self.assertIn("**sonnet-5.5-medium**", report)
+        self.assertIn("Spend cap: $3.000000 (not reached).", report)
+        self.assertNotIn("never started", report)
 
     def test_a_live_sweep_where_nothing_passes_selects_nothing_and_changes_no_threshold(self):
         script = {"std-model": [reply(bad(j)) for j in GOLDEN.jobs for _ in range(2)] * 2, "strong-model": [reply(bad(j)) for j in GOLDEN.jobs for _ in range(2)]}
         provider = RoutingProvider(script)
-        code, out, _ = self.run_cli("--live", "--confirm-budget", environ=FAKE_ENV, providers={FAKE: provider}, prices=PRICES)
+        code, out, _ = self.run_cli("--live", "--max-spend", "3.00", environ=FAKE_ENV, providers={FAKE: provider}, prices=PRICES)
         self.assertEqual(code, 1)
         self.assertIn("No configuration met every pinned threshold. No threshold was changed.", out)
         self.assertIn("sonnet-5.5-medium: FAILS passed 0/12", out)
         report = (self.root / "reports" / "step2_7_tier_eval.md").read_text(encoding="utf-8")
         self.assertIn("No configuration met every pinned threshold", report)
         self.assertEqual(set(provider.calls), {"std-model", "strong-model"})  # never the escalation or fallback models
+
+    def test_a_cap_that_is_too_small_stops_the_whole_sweep_selects_nothing_and_stays_under_the_cap(self):
+        provider = RoutingProvider(self.live_script(honest))
+        code, out, err = self.run_cli("--live", "--max-spend", "0.22", environ=FAKE_ENV, providers={FAKE: provider}, prices=PRICES)
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("WARNING: the cap is below the expected total", out)  # said before anything was spent
+        self.assertRegex(out, r"sonnet-5.5-medium: INCOMPLETE, ran \d+ of 12 jobs")
+        self.assertIn("STOPPED BY THE SPEND CAP: nothing was selected", out)
+        self.assertNotIn("Winner:", out)
+        ran = len(provider.calls)
+        self.assertTrue(0 < ran < 12, ran)
+        self.assertEqual(set(provider.calls), {"std-model"})  # nothing after the stopped configuration ran
+        self.assertEqual({r.effort for r in provider.requests}, {"medium"})
+        ledger = self.root / "logs" / "eval_step2_7" / "run1" / "sonnet-5.5-medium" / "llm-ledger.jsonl"
+        self.assertLessEqual(ledger_totals(ledger).cost_usd, 0.22)
+        self.assertFalse((self.root / "logs" / "eval_step2_7" / "run1" / "sonnet-5.5-high").exists())
+        self.assertIn("Not started: sonnet-5.5-high, opus-5.5-medium.", out)
+        self.assertNotIn("sonnet-5.5-high: INCOMPLETE", out)  # never begun, so there is no run to report
+        report = (self.root / "reports" / "step2_7_tier_eval.md").read_text(encoding="utf-8")
+        self.assertIn("Result: INCOMPLETE", report)
+        self.assertIn("Spend cap: $0.220000 (the sweep stopped", report)
+        self.assertIn("Configurations never started: sonnet-5.5-high, opus-5.5-medium.", report)
+        self.assertNotIn("## sonnet-5.5-high", report)
+        self.assertNotIn("Cheapest configuration", report)
+
+    def test_going_live_is_refused_when_a_price_is_unknown_because_no_cap_could_be_enforced(self):
+        provider = RoutingProvider(self.live_script(honest))
+        code, out, err = self.run_cli("--live", "--max-spend", "3.00", environ=FAKE_ENV, providers={FAKE: provider}, prices=PriceTable({}))
+        self.assertEqual(code, 1)
+        self.assertIn("a spend cap cannot be enforced", err)
+        self.assertEqual(provider.calls, [])
+
+    def test_a_finished_configuration_does_not_win_when_a_later_one_is_stopped_and_the_cap_covers_every_ledger(self):
+        settings = ToolkitSettings.from_env(FAKE_ENV, self.root)
+        worst = E.estimate_sweep(GOLDEN, settings, PRICES, E.CANDIDATE_CONFIGS)[0].per_job_worst_usd
+        # Just enough for the first configuration: job k starts when k jobs at $0.012 plus its worst case still fit.
+        cap = round(max(0.012 * k + w for k, w in enumerate(worst)) + 0.001, 6)
+        provider = RoutingProvider(self.live_script(honest))
+        code, out, err = self.run_cli("--live", "--max-spend", str(cap), environ=FAKE_ENV, providers={FAKE: provider}, prices=PRICES)
+        self.assertEqual((code, err), (1, ""))
+        self.assertIn("sonnet-5.5-medium: MEETS passed 12/12 calls=12 cost=$0.144000", out)  # it finished, and it passed
+        self.assertRegex(out, r"sonnet-5.5-high: INCOMPLETE, ran \d+ of 12 jobs")  # the second counted the first one's spend
+        self.assertIn("Not started: opus-5.5-medium.", out)
+        self.assertIn("STOPPED BY THE SPEND CAP: nothing was selected", out)
+        self.assertNotIn("Winner:", out)  # a finished configuration does not win a sweep that was cut short
+        self.assertEqual(set(provider.calls), {"std-model"})
+        ledgers = [self.root / "logs" / "eval_step2_7" / "run1" / label / "llm-ledger.jsonl" for label in ("sonnet-5.5-medium", "sonnet-5.5-high")]
+        self.assertLessEqual(E.ledger_spend(ledgers), cap)
+        report = (self.root / "reports" / "step2_7_tier_eval.md").read_text(encoding="utf-8")
+        self.assertNotIn("Cheapest configuration", report)
+        self.assertIn("Configurations never started: opus-5.5-medium.", report)
+
+    def test_the_suggested_cap_is_about_half_again_the_expected_total_and_never_zero(self):
+        self.assertEqual(cli.suggested_cap(2.011115), 3.0)  # the shipped three-configuration sweep
+        self.assertEqual(cli.suggested_cap(1.0), 1.5)
+        self.assertEqual(cli.suggested_cap(4.0), 6.0)
+        self.assertEqual(cli.suggested_cap(0.1), 0.5)  # the floor: a cap of 0.00 would be refused
+        self.assertEqual(cli.suggested_cap(0.0), 0.5)
+
+    def test_the_dry_run_names_the_cap_that_the_live_run_would_enforce(self):
+        provider = RoutingProvider({})
+        _, out, _ = self.run_cli(environ=FAKE_ENV, providers={FAKE: provider}, prices=PRICES)
+        self.assertIn("--max-spend ", out)
+        self.assertIn("Add --live --max-spend USD to spend money.", out)
+        self.assertEqual(provider.calls, [])
 
 
 if __name__ == "__main__":

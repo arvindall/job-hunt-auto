@@ -38,21 +38,25 @@ from . import facts as fx
 from . import tailor as T
 from .fact_checker import claimed_numbers
 from .job_record import JOB_RECORD_CONTRACT
-from .job_record_eval import format_cost
+from .job_record_eval import format_cost, ledger_totals
 from .profile import CandidateProfile, load_profile
 from .resume_fit import JobContext, resume_fit
 from .skills import requirement_alternatives, satisfied_by, skill_keys
 from .tailor_prompt import build_static_system, build_user_prompt
 
 # Pinned 2026-12-07, before any live run. The last key was added with the fixtures: a forbidden term
-# in an answer is a failure whatever the other numbers say.
+# in an answer is a failure whatever the other numbers say. The cost ceiling was set to 0.12 (from
+# 0.06) on 2026-12-07, still before any live run, because at 0.06 the strong tier could never be
+# selected (its expected cost is about 0.084 even when every job passes first time) and the standard
+# tier at high effort was at risk. It does not make a dearer model win: the cheapest passing
+# configuration is selected, so the strong tier is chosen only if the standard tier fails.
 PINNED_EVAL_THRESHOLDS: dict[str, float] = {
     "min_final_fact_pass_rate": 1.00,  # every golden job passes fact_checker.py within the tier's attempts
     "min_first_pass_rate": 0.8333,  # at least 10 of 12 pass on the first call
     "max_mean_attempts": 1.25,  # bounds retry overhead across the sweep
     "min_must_have_coverage": 0.85,  # of the supported must-have skills, at least this share is used
     "min_length_compliance": 1.00,  # every answer is within LENGTH_BOUNDS
-    "max_mean_cost_per_pass_usd": 0.06,  # average cost per verified resume, failed attempts included
+    "max_mean_cost_per_pass_usd": 0.12,  # average cost per verified resume, failed attempts included
     "max_forbidden_terms_found": 0.0,  # no unsupported skill or figure appears anywhere
 }
 
@@ -331,6 +335,7 @@ class ConfigSummary:
     effort: str
     model: str
     outcomes: tuple[JobOutcome, ...]
+    not_run: tuple[str, ...] = ()  # jobs never started because the spend cap would have been exceeded
 
     @property
     def total_jobs(self) -> int:
@@ -418,8 +423,13 @@ class ConfigSummary:
             checks.append(Check(name, value, "min" if name.startswith("min_") else "max", limit, passed))
         return tuple(checks)
 
+    @property
+    def complete(self) -> bool:
+        return not self.not_run
+
     def meets_thresholds(self, thresholds: Mapping[str, float] = PINNED_EVAL_THRESHOLDS) -> bool:
-        return all(check.passed for check in self.checks(thresholds))
+        """An incomplete configuration never qualifies: numbers over part of the set are not comparable."""
+        return self.complete and all(check.passed for check in self.checks(thresholds))
 
 
 def select_winning_config(
@@ -429,7 +439,13 @@ def select_winning_config(
 
     Ties on cost go to fewer attempts, then to the one listed first (CANDIDATE_CONFIGS puts the
     lower effort first, which is the cheaper choice at equal evidence).
+
+    Nothing is selected while any configuration is incomplete. A sweep the spend cap cut short has
+    measured some configurations on all twelve jobs and another on fewer, and the ones it never
+    started are missing altogether, so no winner can be named, however well a finished one did.
     """
+    if any(not s.complete for s in summaries):
+        return None
     passing = [s for s in summaries if s.meets_thresholds(thresholds)]
     if not passing:
         return None
@@ -449,10 +465,43 @@ def settings_for_config(settings: ToolkitSettings, config: CandidateConfig) -> T
     return replace(settings, tiers=tiers)
 
 
+@dataclass(frozen=True)
+class SpendCap:
+    """A hard ceiling on what a sweep may spend.
+
+    A job is started only if everything spent so far plus that job's worst case (every attempt, at
+    full max_tokens, nothing cached) still fits under the cap. So the cap cannot be exceeded, even
+    in the worst case, as long as the prices are right. `spent_usd` reads the real ledger.
+    """
+
+    max_usd: float
+    worst_case_by_label: Mapping[str, Sequence[float]]  # per configuration, per job in golden-set order
+    spent_usd: Callable[[], float]
+
+    def allows(self, label: str, job_index: int) -> bool:
+        return self.spent_usd() + self.worst_case_by_label[label][job_index] <= self.max_usd
+
+
+def ledger_spend(ledger_paths: Sequence[Path]) -> float:
+    """Everything these ledgers say was spent. A call with no known price makes it infinite: a spend that
+    cannot be measured cannot be kept under a cap, so a capped sweep stops. A missing ledger is zero."""
+    total = 0.0
+    for path in ledger_paths:
+        known = ledger_totals(path).cost_usd
+        if known is None:
+            return float("inf")
+        total += known
+    return total
+
+
 def run_configuration(
-    config: CandidateConfig, golden: GoldenSet, toolkit: Any, *, principal: str = "eval"
+    config: CandidateConfig, golden: GoldenSet, toolkit: Any, *, principal: str = "eval", cap: SpendCap | None = None
 ) -> ConfigSummary:
-    """All golden jobs on one configuration, alone. `toolkit` must already carry the configuration's effort."""
+    """All golden jobs on one configuration, alone. `toolkit` must already carry the configuration's effort.
+
+    With a `cap`, the sweep stops cleanly before the first job that might not fit; the jobs it never
+    started are listed in `not_run`, and the configuration is then incomplete.
+    """
     tier = config.tier
 
     def run(job: GoldenJob) -> T.TailoredResume:
@@ -460,9 +509,15 @@ def run_configuration(
             toolkit, golden.store, golden.profile, job.record, _context(job), principal=principal, tiers=(tier,)
         )
 
-    outcomes = tuple(evaluate_job(job, run) for job in golden.jobs)
+    outcomes: list[JobOutcome] = []
+    not_run: tuple[str, ...] = ()
+    for index, job in enumerate(golden.jobs):
+        if cap is not None and not cap.allows(config.label, index):
+            not_run = tuple(remaining.id for remaining in golden.jobs[index:])
+            break
+        outcomes.append(evaluate_job(job, run))
     model = toolkit.settings.model_for(tier).model
-    return ConfigSummary(config.label, tier.value, config.effort, model, outcomes)
+    return ConfigSummary(config.label, tier.value, config.effort, model, tuple(outcomes), not_run)
 
 
 # --- Cost, before any live run ----------------------------------------------------------------------
@@ -477,6 +532,7 @@ class SweepEstimate:
     expected_usd: float  # the first job writes the cache, the rest read it
     expected_per_pass_usd: float
     worst_case_usd: float  # every attempt of every model of the tier, at full max_tokens, nothing cached
+    per_job_worst_usd: tuple[float, ...] = ()  # the same ceiling for each job, in golden-set order
 
 
 def estimate_sweep(
@@ -510,12 +566,19 @@ def estimate_sweep(
                 expected_usd=expected,
                 expected_per_pass_usd=expected / len(per_job),
                 worst_case_usd=sum(c.worst_case_usd for c in per_job),
+                per_job_worst_usd=tuple(c.worst_case_usd for c in per_job),
             )
         )
     return estimates
 
 
 # --- Report -------------------------------------------------------------------------------------------
+
+
+def _result_line(summary: ConfigSummary) -> str:
+    if not summary.complete:
+        return f"Result: INCOMPLETE. The spend cap stopped the sweep before {len(summary.not_run)} job(s) were started, so this configuration cannot be selected."
+    return f"Result: {'MEETS every threshold' if summary.meets_thresholds() else 'FAILS at least one threshold'}."
 
 
 def render_report(
@@ -526,6 +589,8 @@ def render_report(
     guard_rejected: Sequence[str],
     calls: int,
     cost_usd: float | None,
+    spend_cap_usd: float | None = None,
+    not_started: Sequence[str] = (),
 ) -> str:
     """Markdown with fixture ids, counts and costs only: no resume text, no posting text."""
     buckets: dict[str, int] = {}
@@ -542,8 +607,15 @@ def render_report(
         "## Decision",
         "",
     ]
+    stopped = [s for s in summaries if not s.complete]
+    if spend_cap_usd is not None:
+        lines.insert(4, f"Spend cap: {format_cost(spend_cap_usd)}" + (" (the sweep stopped when the next job might not fit under it)." if stopped else " (not reached)."))
     if winner is None:
         lines.append("No configuration met every pinned threshold. Nothing is selected, and no threshold is changed to make one pass.")
+        if stopped:
+            lines.append("The sweep was stopped by the spend cap, so the configurations that did not finish cannot be compared. Re-run with a higher cap or fewer configurations; do not change a threshold.")
+            if not_started:
+                lines.append(f"Configurations never started: {', '.join(not_started)}.")
     else:
         lines += [
             f"Cheapest configuration that met every threshold: **{winner.label}** ({winner.tier} tier, model {winner.model}, effort {winner.effort}).",
@@ -558,8 +630,8 @@ def render_report(
             "",
             f"## {summary.label} ({summary.tier} tier, model {summary.model}, effort {summary.effort})",
             "",
-            f"Result: {'MEETS every threshold' if summary.meets_thresholds() else 'FAILS at least one threshold'}.",
-            f"Passed {summary.passed_jobs} of {summary.total_jobs}; "
+            _result_line(summary),
+            f"Passed {summary.passed_jobs} of {summary.total_jobs + len(summary.not_run)}" + (f" ({len(summary.not_run)} never started)" if summary.not_run else "") + "; "
             + ", ".join(f"{name} {done}/{total}" for name, (done, total) in summary.by_bucket().items())
             + ".",
             f"Cost per passing resume: {format_cost(cost) if cost not in (None, float('inf')) else 'n/a'}; total {format_cost(summary.total_cost_usd)}.",
