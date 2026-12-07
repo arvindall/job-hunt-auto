@@ -138,7 +138,7 @@ Here are the project files.
 {job_text}
 
 Task:
-Tailor Arvind Allawadi's resume for the role in current_job.md.
+Tailor the candidate's resume for the role in current_job.md.
 
 Requirements:
 - Analyze the JD for skills, seniority, backend/platform/distributed-systems signals, and ATS keywords, then map them only to supported evidence from the source files

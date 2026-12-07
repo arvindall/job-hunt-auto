@@ -1,7 +1,14 @@
 .env
 .env.local
+.env.*.local
 .venv/
 __pycache__/
 *.pyc
 .DS_Store
 outputs/
+master_resume.md
+project_inventory.md
+current_job.md
+sample_tailored_resume_*.md
+archive/
+private/

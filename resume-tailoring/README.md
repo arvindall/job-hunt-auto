@@ -2,6 +2,14 @@
 
 A local, repeatable workflow for tailoring a resume to a specific job description using Claude/Anthropic.
 
+## Public showcase boundary
+
+Only the templates in `examples/` are public. Keep the real
+`master_resume.md`, `project_inventory.md`, `current_job.md`, archived job
+descriptions, generated outputs, and `.env` as ignored local files. Start by
+copying the example files to those local paths, then replace placeholders with
+facts you can verify.
+
 This project is designed to be simple enough that a non-technical user can run it step by step, but structured enough that an AI tool can also understand, troubleshoot, and extend it with minimal guesswork.
 
 The system takes:

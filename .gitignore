@@ -8,16 +8,45 @@ __pycache__/
 .idea/
 
 # n8n environment & secrets
+n8n-data/
 n8n-data/.env
 n8n-data/.env.local
 n8n-data/.n8n/
 .env
 .env.local
+.env.*.local
 
 # Logs and outputs
 logs/
 *.log
+*.docx
+*.pdf
 
 # Workflow instances / backups (optional)
 workflow.json
 backups/
+
+# Private job-search working data. Commit only synthetic examples under
+# resume-tailoring/examples/.
+resume-tailoring/master_resume.md
+resume-tailoring/project_inventory.md
+resume-tailoring/current_job.md
+resume-tailoring/sample_tailored_resume_*.md
+resume-tailoring/archive/
+resume-tailoring/private/
+resume-tailoring/*.local.md
+public-scrub-terms.local.txt
+
+# Root-level private working materials.
+/master_resume*.md
+/*_prompt.txt
+/test_job.txt
+/linkedin-apps.json
+/india/
+
+# Python packaging and virtual environments
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
