@@ -11,6 +11,7 @@ from job_hunt_llm import (
     PriceTable,
     ProviderSpec,
     ToolkitSettings,
+    anthropic_structured_output_enabled,
     build_providers,
     build_toolkit,
     default_env_paths,
@@ -190,6 +191,15 @@ class FactoryTests(unittest.TestCase):
             providers={"groq": object(), "anthropic": object()},
         )
         self.assertEqual(toolkit.settings.cache_path, root / "logs" / "llm-cache.json")
+
+
+class StructuredOutputFlagTests(unittest.TestCase):
+    def test_the_flag_is_off_unless_explicitly_enabled(self) -> None:
+        name = "LLM_ANTHROPIC_STRUCTURED_OUTPUT"
+        for environ in ({}, {name: ""}, {name: "false"}, {name: "0"}, {name: "off"}):
+            self.assertFalse(anthropic_structured_output_enabled(environ), environ)
+        for value in ("1", "true", "TRUE", " yes ", "on"):
+            self.assertTrue(anthropic_structured_output_enabled({name: value}), value)
 
 
 class ExampleConfigTests(unittest.TestCase):

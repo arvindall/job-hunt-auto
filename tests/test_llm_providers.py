@@ -194,6 +194,79 @@ class GroqProviderTests(unittest.TestCase):
         self.assertEqual((result.input_tokens, result.cache_read_input_tokens), (100, 0))
 
 
+class StaticSystemAndStructuredOutputTests(unittest.TestCase):
+    def test_anthropic_puts_static_text_in_a_final_cacheable_system_block(self) -> None:
+        kwargs = AnthropicProvider.build_kwargs(
+            make_request(static_system="rules and facts", cacheable_context="")
+        )
+
+        self.assertEqual(
+            kwargs["system"],
+            [
+                {"type": "text", "text": "system"},
+                {
+                    "type": "text",
+                    "text": "rules and facts",
+                    "cache_control": {"type": "ephemeral"},
+                },
+            ],
+        )
+
+    def test_anthropic_keeps_a_plain_system_string_without_static_text(self) -> None:
+        self.assertEqual(AnthropicProvider.build_kwargs(make_request())["system"], "system")
+
+    def test_groq_appends_static_text_to_the_system_message(self) -> None:
+        kwargs = GroqProvider(client=FakeClient()).build_kwargs(
+            make_request(static_system="rules and facts")
+        )
+
+        self.assertEqual(
+            kwargs["messages"][0],
+            {"role": "system", "content": "system\n\nrules and facts"},
+        )
+
+    def test_structured_output_is_opt_in(self) -> None:
+        request = make_request()
+
+        default = AnthropicProvider.build_kwargs(request)
+        enabled = AnthropicProvider.build_kwargs(request, structured_output=True)
+
+        self.assertEqual(default["output_config"], {"effort": "low"})
+        self.assertEqual(
+            enabled["output_config"],
+            {
+                "effort": "low",
+                "format": {"type": "json_schema", "schema": {"type": "object"}},
+            },
+        )
+
+    def test_structured_output_needs_a_schema_and_keeps_effort_optional(self) -> None:
+        no_schema = AnthropicProvider.build_kwargs(
+            make_request(json_schema=None), structured_output=True
+        )
+        only_format = AnthropicProvider.build_kwargs(
+            make_request(effort=None), structured_output=True
+        )
+
+        self.assertEqual(no_schema["output_config"], {"effort": "low"})
+        self.assertEqual(list(only_format["output_config"]), ["format"])
+
+    def test_a_provider_instance_uses_its_own_structured_output_setting(self) -> None:
+        def reply():
+            return SimpleNamespace(
+                content=[SimpleNamespace(type="text", text="{}")],
+                stop_reason="end_turn",
+                usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+            )
+
+        enabled, disabled = FakeClient(reply()), FakeClient(reply())
+        AnthropicProvider(client=enabled, structured_output=True).complete(make_request())
+        AnthropicProvider(client=disabled).complete(make_request())
+
+        self.assertIn("format", enabled.calls[0]["output_config"])
+        self.assertNotIn("format", disabled.calls[0]["output_config"])
+
+
 class ErrorClassificationTests(unittest.TestCase):
     def test_status_codes_decide_whether_an_error_is_retryable(self) -> None:
         cases = {400: False, 401: False, 404: False, 408: True, 429: True, 500: True, 529: True}

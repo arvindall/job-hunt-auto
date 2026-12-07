@@ -42,7 +42,7 @@ class ContractTests(unittest.TestCase):
 
     def test_unparseable_responses_get_a_content_free_reason(self) -> None:
         cases = {
-            '```json\n{"title": "Engineer", "seniority": null}\n```': "code fence",
+            "```\nnot json at all\n```": "code fence",
             'Sure! {"title": "Engineer", "seniority": null}': "other text",
             "   ": "empty",
             "not json at all": "not valid JSON",

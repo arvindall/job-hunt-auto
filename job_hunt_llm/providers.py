@@ -28,6 +28,8 @@ class LLMRequest:
     cacheable_context: str = ""
     json_schema: dict[str, Any] | None = None
     schema_name: str = "structured_response"
+    # Trusted, stable text (rules, source facts) placed above the cache breakpoint.
+    static_system: str = ""
 
 
 @dataclass(frozen=True)
@@ -95,7 +97,17 @@ class AnthropicProvider:
     hits. A cacheable context becomes a separate leading user block with a cache breakpoint.
     """
 
-    def __init__(self, api_key: str | None = None, *, client: Any | None = None) -> None:
+    def __init__(
+        self,
+        api_key: str | None = None,
+        *,
+        client: Any | None = None,
+        structured_output: bool = False,
+    ) -> None:
+        # structured_output sends the request's JSON schema as output_config.format. Off by
+        # default: changing the schema invalidates the prompt cache and a refusal or max_tokens
+        # stop can still break it, so responses are always validated locally as well.
+        self._structured_output = structured_output
         if client is None:
             try:
                 import anthropic
@@ -107,7 +119,9 @@ class AnthropicProvider:
         self._client = client
 
     @staticmethod
-    def build_kwargs(request: LLMRequest) -> dict[str, Any]:
+    def build_kwargs(
+        request: LLMRequest, structured_output: bool = False
+    ) -> dict[str, Any]:
         content: str | list[dict[str, Any]] = request.user_prompt
         if request.cacheable_context:
             content = [
@@ -118,19 +132,41 @@ class AnthropicProvider:
                 },
                 {"type": "text", "text": request.user_prompt},
             ]
+        system: str | list[dict[str, Any]] = request.system_prompt
+        if request.static_system:
+            # The breakpoint sits on the last static block, so everything above it
+            # (system rules and static text) is cached together.
+            system = [
+                {"type": "text", "text": request.system_prompt},
+                {
+                    "type": "text",
+                    "text": request.static_system,
+                    "cache_control": {"type": "ephemeral"},
+                },
+            ]
         kwargs: dict[str, Any] = {
             "model": request.model,
             "max_tokens": request.max_tokens,
-            "system": request.system_prompt,
+            "system": system,
             "messages": [{"role": "user", "content": content}],
         }
+        output_config: dict[str, Any] = {}
         if request.effort:
-            kwargs["output_config"] = {"effort": request.effort}
+            output_config["effort"] = request.effort
+        if structured_output and request.json_schema is not None:
+            output_config["format"] = {
+                "type": "json_schema",
+                "schema": request.json_schema,
+            }
+        if output_config:
+            kwargs["output_config"] = output_config
         return kwargs
 
     def complete(self, request: LLMRequest) -> LLMResponse:
         try:
-            response = self._client.messages.create(**self.build_kwargs(request))
+            response = self._client.messages.create(
+                **self.build_kwargs(request, self._structured_output)
+            )
         except Exception as error:
             translated = classify_provider_error(error)
             if translated is None:
@@ -194,7 +230,10 @@ class GroqProvider:
         return {"type": "json_schema", "json_schema": json_schema}
 
     def build_kwargs(self, request: LLMRequest) -> dict[str, Any]:
-        messages = [{"role": "system", "content": request.system_prompt}]
+        system_text = request.system_prompt
+        if request.static_system:
+            system_text = f"{system_text}\n\n{request.static_system}"
+        messages = [{"role": "system", "content": system_text}]
         if request.cacheable_context:
             messages.append({"role": "user", "content": request.cacheable_context})
         messages.append({"role": "user", "content": request.user_prompt})

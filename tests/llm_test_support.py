@@ -33,9 +33,11 @@ class RoutingProvider:
     def __init__(self, script):
         self.script = {model: list(replies) for model, replies in script.items()}
         self.calls = []
+        self.requests = []
 
     def complete(self, request):
         self.calls.append(request.model)
+        self.requests.append(request)
         reply = self.script[request.model].pop(0)
         if isinstance(reply, Exception):
             raise reply

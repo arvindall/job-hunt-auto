@@ -33,8 +33,16 @@ def _build_groq(api_key: str, environ: Mapping[str, str]) -> LLMProvider:
         ) from None
 
 
+def anthropic_structured_output_enabled(environ: Mapping[str, str]) -> bool:
+    """Opt-in switch for sending output schemas to Claude (`output_config.format`)."""
+    value = environ.get("LLM_ANTHROPIC_STRUCTURED_OUTPUT", "")
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _build_anthropic(api_key: str, environ: Mapping[str, str]) -> LLMProvider:
-    return AnthropicProvider(api_key)
+    return AnthropicProvider(
+        api_key, structured_output=anthropic_structured_output_enabled(environ)
+    )
 
 
 DEFAULT_PROVIDERS: dict[str, ProviderSpec] = {

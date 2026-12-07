@@ -55,8 +55,8 @@ CONTRACT = JSONContract(
         ),
         "remote": FieldSpec("boolean", nullable=True),
         "location": FieldSpec("string", nullable=True),
-        "must_have_skills": FieldSpec("array"),
-        "nice_to_have_skills": FieldSpec("array"),
+        "must_have_skills": FieldSpec("array", items=FieldSpec("string")),
+        "nice_to_have_skills": FieldSpec("array", items=FieldSpec("string")),
     },
 )
 
