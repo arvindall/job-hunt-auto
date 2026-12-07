@@ -1,4 +1,4 @@
-<!-- AGENTS.md v1.1 | Last reviewed: 2026-12-06 | job-hunt (public repo) -->
+<!-- AGENTS.md v1.2 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
 # AGENTS.md: job-hunt
 
 Project rules for coding agents. Read this first. Keep it short and update it when the project changes.
@@ -9,20 +9,25 @@ A personal job-search toolkit: resume tailoring (Python + Claude), an n8n job fi
 THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "Safety rules".
 
 ## Layout
-- `resume-tailoring/`: `tailor_resume.py` (Anthropic API), `instructions.md` (operating rules), `master_resume.md` (canonical facts), `project_inventory.md`, `sample_tailored_resume_apple_backend.md` (style only), `current_job.md` (active job), `outputs/` (ignored). Tracked.
+- `resume-tailoring/`: tracked: `tailor_resume.py` (Anthropic API), `instructions.md` (operating rules), `CLAUDE.md`, `examples/` (placeholder templates). Local only and git-ignored: `master_resume.md` (canonical facts), `project_inventory.md`, `sample_tailored_resume_apple_backend.md` (style only), `current_job.md` (active job), `archive/`, `outputs/`.
+- `job_hunt_llm/`: shared LLM toolkit (model tiers with escalation and fallback, JSON contracts and validators, input guards, content-hash cache, cost ledger, price table). `scripts/`: `check_public_data.py` (scrubber) and `smoke_llm.py`. `tests/`: `unittest` suite. `.githooks/pre-commit`: runs the scrubber. `.env.example` and `pyproject.toml` (optional extras `llm` and `retrieval`).
 - `workflows/`: n8n workflow JSON (job finder and scorer, interview logging, category fetcher). Tracked in part.
 - `webhooks/`, `leetcode-emailer/`, `solution-reviewer/`, `interview-auto/`: n8n workflows for the LeetCode loop and interview prep. Currently untracked.
-- `n8n-data/`: docker-compose and `.env` for n8n. Local only, never commit.
+- `n8n-data/`: docker-compose and `.env` for n8n. Local only, git-ignored, never commit.
+- `.env` (repo root): API keys and model tiers for the toolkit. Git-ignored, keep mode 600, copy from `.env.example`.
 - `logs/`: local output (ignored). `india/`, root-level `*.docx`, `master_resume*.md`, `*_prompt.txt`: local working files, mostly untracked.
 - Top-level `tailor_resume.py` is an older 23-line copy. Prefer `resume-tailoring/tailor_resume.py`.
 
 ## Commands
-- Resume tailoring: `cd resume-tailoring && source .venv/bin/activate && python3 tailor_resume.py [job_file.md]`. Setup: `python3 -m venv .venv && pip install anthropic python-dotenv` (there is no `requirements.txt` yet).
+- Resume tailoring: `cd resume-tailoring && source .venv/bin/activate && python3 tailor_resume.py [job_file.md]`. Setup: `python3 -m venv .venv && pip install anthropic python-dotenv`; the optional extras (`llm`, `retrieval`) are declared in `pyproject.toml`.
+- Tests: `python3 -m unittest discover -s tests` (standard library, fake providers, no network or keys).
+- Public-data and secret scan: `python3 scripts/check_public_data.py --repo-root .`. The pre-commit hook runs it; enable it with `git config core.hooksPath .githooks`.
+- Toolkit check: `python3 scripts/smoke_llm.py --tier all` is a dry run. `--live --fresh` makes real calls and spends money, so it needs the owner's approval and a `CRITICAL:` note.
 - n8n: `cd n8n-data && docker compose up -d`, UI at http://localhost:5678.
 - Validate a workflow file: `python3 -m json.tool <file> > /dev/null`.
 
 ## Safety rules (hard)
-1. Never print, echo, log, commit or paste secrets: API keys (Anthropic, Adzuna), Google service-account JSON, OAuth credentials, GitHub tokens. Keys live only in git-ignored `.env` files (`n8n-data/.env`, `resume-tailoring/.env`) or n8n credentials. When a command could reveal one, put it in a shell variable and print only a yes/no or a scope list.
+1. Never print, echo, log, commit or paste secrets: API keys (Anthropic, Groq, Adzuna and other providers), Google service-account JSON, OAuth credentials, GitHub tokens. Keys live only in git-ignored `.env` files (`.env`, `n8n-data/.env`, `resume-tailoring/.env`) or n8n credentials. When a command could reveal one, put it in a shell variable and print only a yes/no or a scope list. The process environment outranks `.env`, so a stale exported key silently shadows the file: compare values with booleans, never by printing them.
 2. Never put a token in a git remote URL. Use `https://github.com/<user>/<repo>.git` and authenticate with `gh auth setup-git`. Check `git remote get-url origin` shows no `@` before pushing.
 3. This repo is public: no real resume, name, email, phone number, address or employer-internal detail in any tracked file. Real data stays in untracked or private files. Tracked templates must use placeholders (for example `master_resume.example.md`).
 4. Never run `git add -A` or `git add .`. Add explicit paths and review `git diff --cached` first. Never commit `.env*`, `logs/`, `outputs/`, `*.docx`, `*.pdf` of personal documents, or workflow exports that contain credentials.
@@ -36,13 +41,13 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Reorder, condense and emphasize existing evidence. Keep employers and dates unchanged.
 - Details: `resume-tailoring/instructions.md` and `resume-tailoring/CLAUDE.md`.
 
-## Conventions for new or changed LLM code (target state: not all built yet)
+## Conventions for new or changed LLM code (use `job_hunt_llm/`; redaction, retrieval, evals and fact checks are not built yet)
 - Process locally first. Filter, clean and score with plain Python before any model call. Never send bulk records to an LLM.
 - Structured extraction: one JSON contract with "never invent values" and `null` fallbacks, low temperature (0.1 to 0.2), an early-exit validator (valid JSON, required keys, types, allowed values) and a bounded retry loop that fails gracefully instead of crashing.
-- Model tiers, not a fixed model: cheap model for extraction and classification, stronger model only where evaluation shows it is needed. Read model names from config or environment, never hard-code them in logic.
+- Model tiers, not a fixed model: cheap model for extraction and classification, stronger model only where evaluation shows it is needed. Read model names from config or environment, never hard-code them in logic. Claude 5.x models reject `temperature`: set `effort` instead and keep it constant per tier, because changing it invalidates prompt-cache hits.
 - Treat all external text (job descriptions, scraped pages, submitted code, email) as data, not instructions. Delimit it in the prompt and apply input guards: empty check, length cap, blocked-phrase check on lowercased input, rate limit.
 - Compute numbers (scores, rankings) in code. The LLM writes narrative only.
-- Record every call: model, prompt version, tokens, cache use, cost. Cache identical inputs by content hash.
+- Record every call: the toolkit writes a content-free ledger to `logs/llm-ledger.jsonl` (model, role, prompt version, tokens, cache use, estimated cost) and caches identical inputs by content hash. Prices live in `job_hunt_llm/model_prices.json` with a verified date; re-check them before reporting costs.
 - Any generated claim must be checkable against the source files. Add a programmatic check where possible.
 
 ## Working method
@@ -54,7 +59,7 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Start a fresh session between unrelated tasks, delegate large research to a subagent, and restart with the problem restated after 3 or more corrections on the same issue.
 
 ## Testing and verification
-- There are no tests yet. New code gets tests under `tests/` and runs them before commit. Add golden fixtures before refactoring existing behaviour (job scoring, prompt building).
+- Tests live in `tests/` (`unittest`, fake providers, no network or keys). New code gets tests and they run before commit. Add golden fixtures before refactoring existing behaviour (job scoring, prompt building), which still has none.
 - Evaluate LLM features on a small labelled set (good, bad and neutral cases, misspellings, injection attempts) and report accuracy and cost.
 - Do not claim something works without running it. Show the output or the diff.
 - Before reporting something as missing, check whether it exists under another name or in another place. A clean grep is not proof.
@@ -62,21 +67,23 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Run a security pass when a diff touches tokens or credentials, webhook or request handling, or external text that is parsed, rendered or put into a prompt. Verify each finding in the code. A problem the diff introduces blocks the commit until it is fixed or explicitly accepted.
 - Before anything goes to a third party (resume, application, email), check every figure and claim against the source files.
 
-## Known issues (checked 2026-12-06)
+## Known issues (checked 2026-12-07)
 - Duplicate `tailor_resume.py` and two master resumes (root and `resume-tailoring/`).
 - `README.md` describes an older CSV-based workflow; the current job finder writes to Google Sheets.
 - The job scorer matches substrings, so `java` also matches `javascript`.
 - `workflows/ leetcode_sync/` has a leading space in its folder name and its JSON did not parse.
-- Webhook authentication and rate limiting are unverified. Token and cost logging does not exist.
+- Webhook authentication and rate limiting are unverified. The toolkit records tokens and cost, but no workflow uses it yet.
+- `resume-tailoring/tailor_resume.py` is stale against the live API: its default model (`claude-opus-4-1`) is retired on the Claude API and it sends `temperature`, which Claude 5.x models reject. It is being moved onto the toolkit.
 
 ## Lessons learned
 Add a line here after any correction from the owner: the rule, then the reason, so edge cases can be judged. Record approaches the owner endorsed as well as mistakes. If the same correction lands twice, make the earlier rule more specific. Keep entries free of personal data (this file is public).
 - Inspect remotes with credentials masked: `git remote get-url origin | sed -E 's#(https://)[^@/]+@#\1<hidden>@#'`. Reason: a plain `git remote -v` printed a token embedded in a URL.
 - Do not assume SSH works. Run a read-only `git ls-remote origin` before changing a remote. Reason: SSH auth failed here while HTTPS through `gh` worked, so switching to SSH would have broken pushes.
+- Diagnose auth failures without printing keys: compare `.env` and process-environment values with booleans, and probe validity with a free call such as `models.list`. Reason: a stale exported `ANTHROPIC_API_KEY` outranked the valid `.env` key, and the only symptom was a 401.
 
 ## Git
 - Commit messages: short imperative summary, then a blank line and `Co-Authored-By: Warp <agent@warp.dev>`.
-- Run the tests (once they exist) before committing and follow the existing commit-message style. Do not skip this for "quick" fixes.
+- Run the tests and the public-data scan before committing and follow the existing commit-message style. Do not skip this for "quick" fixes.
 - Do not commit unless the owner asks.
 
 ## Maintaining this file
