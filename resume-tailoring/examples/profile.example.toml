@@ -2,9 +2,13 @@
 # edit THAT copy. Never put real values in this tracked file. Every value below is a placeholder,
 # not a statement about anyone.
 
-# One line per country you search in. Status is one of:
-#   citizen, permanent_resident, work_permit, needs_sponsorship
-# A posting that says "no sponsorship" is a hard fail for needs_sponsorship in that country only.
+# One line per country you are considering, searching or not. Status is one of:
+#   citizen             always passes the authorization check
+#   permanent_resident  passes, except "citizens or PR only" postings, which are flagged for a look
+#   work_permit         already authorized to work for a NEW employer without sponsorship (for
+#                       example an open permit). If your permit is tied to one employer, use
+#                       needs_sponsorship instead.
+#   needs_sponsorship   fails "no sponsorship" and "citizens only" postings in that country only
 [work_authorization]
 CA = "work_permit"
 US = "needs_sponsorship"

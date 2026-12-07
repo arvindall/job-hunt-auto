@@ -8,6 +8,7 @@ derivation version, so changing the rules makes old files fail loudly instead of
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
 
 from .text_match import numbers_in_text
@@ -35,3 +36,22 @@ def tokenize(text: str) -> tuple[str, ...]:
 def derive_numbers(text: str) -> tuple[float, ...]:
     """Sorted unique numbers stated in the text ("10K" and "10,000" both give 10000.0)."""
     return tuple(sorted(numbers_in_text(text)))
+
+
+@dataclass(frozen=True)
+class SurfaceToken:
+    surface: str  # exactly as written, so capitalisation survives
+    start: int
+    end: int
+
+
+_SURFACE = re.compile(_TOKEN.pattern, re.IGNORECASE)
+
+
+def surface_tokens(text: str) -> list[SurfaceToken]:
+    """The same tokens as `tokenize`, in order, as written and with their positions.
+
+    Matching that depends on capitalisation or on neighbouring words (the ambiguous-word policy
+    in `skills.py`) needs this; it does not change `tokenize`, so stored facts stay valid.
+    """
+    return [SurfaceToken(m.group(), m.start(), m.end()) for m in _SURFACE.finditer(text)]
