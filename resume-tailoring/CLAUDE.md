@@ -1,7 +1,12 @@
 # Resume Tailoring Project
 
+> **How this file is used now (Step 2.6).** `tailor_resume.py` runs a dry run unless `--live`, and the
+> pipeline returns a summary, bullets that cite fact ids and a skills line, checked by
+> `tailoring/fact_checker.py`. The "Standard Workflow" and "Default Output" sections below describe the
+> retired free-text mode; the "Hard Rules" still apply. Commands: `QUICK_REFERENCE.md`.
+
 ## Purpose
- Tailor Arvind Allawadi's resume for Senior Java Backend Engineer roles, especially backend, platform, and distributed-systems positions.
+ Tailor the owner's resume for Senior Java Backend Engineer roles, especially backend, platform, and distributed-systems positions.
 
 ## Core Files
 - `instructions.md` — operating rules and anti-hallucination constraints
