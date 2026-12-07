@@ -1,215 +1,75 @@
-# QUICK_REFERENCE.md
+# Quick reference: resume tailoring
 
-Use this file for day-to-day operation.
-For full setup and explanations, see `README.md`.
-For architecture, debugging history, and design decisions, see `DETAILS.md`.
+The old free-text script (`OUTPUT_MODE`, `ANTHROPIC_MODEL`, one big prompt) is gone. Tailoring now
+runs on the shared toolkit: the model picks and words bullets from your verified facts, and
+plain Python checks every claim and copies the headings and dates from your own files.
 
----
-
-## 1) Activate and run
+## Setup (once)
 
 ```bash
-cd ~/job-hunt/resume-tailoring
-source .venv/bin/activate
-python3 tailor_resume.py
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[llm]"                      # from the repo root: anthropic, groq, python-dotenv
+cp .env.example .env && chmod 600 .env       # add your keys; model tiers are LLM_*_MODEL
+cp resume-tailoring/examples/profile.example.toml resume-tailoring/private/profile.toml   # then edit it
+python3 scripts/build_fact_inventory.py      # master_resume.md + project_inventory.md -> private/facts.json
 ```
 
-This reads `current_job.md` by default.
+Rebuild the facts whenever you edit `master_resume.md` or `project_inventory.md`. The CLI refuses
+to run on facts that no longer match them (`--check` on the build script tells you the same).
 
----
-
-## 2) Run a specific archived job
+## Every day
 
 ```bash
-cd ~/job-hunt/resume-tailoring
-source .venv/bin/activate
-python3 tailor_resume.py archive/coupang_staff_backend_engineer_hyderabad_5270413334.md
+cd resume-tailoring
+
+# 1. Dry run (the default). No model call, no cost. Shows sizes, a hash, local fit, and prices.
+python3 tailor_resume.py                                        # reads current_job.md
+python3 tailor_resume.py archive/some_job.md
+python3 tailor_resume.py --job-record record.json --country CA  # local fit score and gate verdict
+
+# 2. Read exactly what the model would receive (a private, git-ignored file).
+python3 tailor_resume.py --job-record record.json --country CA --write-prompt
+
+# 3. Spend the money. --country is required: work authorization is per country.
+python3 tailor_resume.py current_job.md --country CA --company "Example Co" --live --save-record
 ```
 
-Use this when you want to tailor for a specific stored job without replacing `current_job.md`.
+Outputs land in `resume-tailoring/outputs/` (git-ignored, mode 600): the Markdown resume and a
+`.json` with the model's own output, the fit result, the prefix hash and what the run cost. The
+terminal gets paths and counts, not the resume; add `--print` to see it.
 
----
+| Flag | Meaning |
+| --- | --- |
+| `--live` | Call the models. Without it nothing is sent anywhere. |
+| `--country CA` | Country of the job (two letters). Needed with `--live`. |
+| `--company NAME` | For the blocklist and so the company name may appear in the text. |
+| `--job-record FILE` | Use a saved or hand-written job record; skips the cheap-model extraction. |
+| `--save-record` | Save the extracted record in `outputs/` so you can iterate without paying again. |
+| `--force` | Tailor even when the local gate would skip the job. |
+| `--write-prompt` | Save the exact prompt to a private file. |
+| `--print` | Also print the Markdown. |
 
-## 3) Make an archived job the active one
+Exit codes: 0 done, 1 error or no acceptable output, 2 bad usage, 3 skipped by the local gate.
+
+## When something looks wrong, look at three things
+
+1. The input: `private/facts.json` (or the prompt file from `--write-prompt`).
+2. The model's JSON: `model_output` in the run's `.json`.
+3. The verdict: the violation codes in the error line (`number_not_in_cited_facts`,
+   `technology_not_in_facts`, `citations_span_entries`, ...). If the model's JSON is truthful and a
+   code still fired, the checker rule is too strict; if the JSON is wrong, adjust the prompt.
+
+Run one module's tests instead of all of them:
 
 ```bash
-cd ~/job-hunt/resume-tailoring
-cp archive/coupang_staff_backend_engineer_hyderabad_5270413334.md current_job.md
-python3 tailor_resume.py
+python3 -m unittest discover -s tests -p "test_tailor.py" -v
 ```
 
-This is the normal workflow.
+## Notes
 
----
-
-## 4) Output modes
-
-Default is resume-only.
-
-```bash
-OUTPUT_MODE=resume python3 tailor_resume.py
-```
-
-Analysis only:
-
-```bash
-OUTPUT_MODE=analysis python3 tailor_resume.py
-```
-
-Both resume and analysis:
-
-```bash
-OUTPUT_MODE=both python3 tailor_resume.py
-```
-
----
-
-## 5) Required files
-
-These files must exist:
-
-```text
-tailor_resume.py
-instructions.md
-master_resume.md
-project_inventory.md
-sample_tailored_resume_apple_backend.md
-current_job.md
-.env
-```
-
-If one is missing, the script will fail.
-
----
-
-## 6) Required folders
-
-Recommended:
-
-```bash
-mkdir -p outputs archive templates
-```
-
----
-
-## 7) Install dependencies
-
-```bash
-cd ~/job-hunt/resume-tailoring
-python3 -m venv .venv
-source .venv/bin/activate
-pip install anthropic python-dotenv
-```
-
-Optional:
-
-```bash
-pip freeze > requirements.txt
-```
-
----
-
-## 8) `.env` template
-
-```env
-ANTHROPIC_API_KEY=your_key_here
-ANTHROPIC_MODEL=claude-opus-4-1-20250805
-ANTHROPIC_MAX_TOKENS=5000
-ANTHROPIC_TEMPERATURE=0.2
-USE_PROMPT_CACHING=false
-OUTPUT_MODE=resume
-```
-
----
-
-## 9) Minimal `current_job.md` header
-
-```md
-- Company: Coupang
-- Role: Staff Backend Engineer
-- Location: Hyderabad, Telangana, India
-- Job ID: 5270413334
-- Source: Adzuna
-- Source Job Key: adzuna|id|5270413334
-- Posted At: 2025-06-27T03:10:29Z
-- Canonical JD URL: https://www.coupang.jobs/en/jobs/6667711/staff-backend-engineer/
-- Job URL: https://www.adzuna.in/details/5270413334?utm_medium=api&utm_source=f06a12e2
-- Search URL:
-- Work Model: Unknown
-- Category: IT Jobs
-```
-
----
-
-## 10) Where outputs go
-
-Generated files are saved in:
-
-```text
-outputs/
-```
-
-Filename format:
-
-```text
-{company}_{role}_{OUTPUT_MODE}_{timestamp}.md
-```
-
-Example:
-
-```text
-coupang_staff_backend_engineer_resume_20260316_001500.md
-```
-
----
-
-## 11) Most common problems
-
-### Problem: script hangs
-Use a file path or `current_job.md`. Do not rely on accidental stdin input.
-
-### Problem: model not found
-Update `ANTHROPIC_MODEL` in `.env`.
-
-### Problem: output is too wordy
-Use:
-
-```bash
-OUTPUT_MODE=resume python3 tailor_resume.py
-```
-
-### Problem: output invents things
-Tighten `master_resume.md`, `project_inventory.md`, and `instructions.md`.
-
-### Problem: weird filenames
-Make sure `current_job.md` includes clean `Company` and `Role` fields.
-
----
-
-## 12) Safe workflow
-
-1. Save the cleaned JD in `archive/`
-2. Copy it to `current_job.md`
-3. Run the script
-4. Review the output manually
-5. Apply only after checking accuracy
-
----
-
-## 13) Before applying, verify
-
-- Company is correct
-- Role is correct
-- Location is correct
-- No fake leadership claims
-- No fake domain expertise
-- No fake work authorization
-- Metrics still match source evidence
-- Skills are truthful
-
----
-
-## 14) Best practice
-
-Use `resume` mode for production.
-Use `analysis` mode only when you want to inspect fit, gaps, or prompt behavior.
+- A stale `ANTHROPIC_API_KEY` exported in your shell silently overrides `.env`. The CLI prints a
+  warning when it sees one. Run `env -u ANTHROPIC_API_KEY python3 tailor_resume.py ...` to use the file.
+- Output files are named after the company and the job title when you pass `--job-record`, or the
+  posting file's name when the CLI extracts the record itself (the paths are checked before any
+  money is spent, which is before the title is known).
+- Jobs with no bullet from the model are left out of the resume (they are listed in the `.json`).

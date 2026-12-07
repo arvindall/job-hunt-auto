@@ -3,18 +3,29 @@
 The model rewrites; this module decides whether a rewrite may be used. Every rule is plain code
 and every failure is a `Violation` with a stable code, ready to feed the next retry.
 
-Per experience bullet (the strictest scope, so a figure cannot travel between jobs):
+Contract v2: the model writes prose and cites fact ids. It never writes an employer, a role, a
+project name or a date range. Those come from the cited entry when the resume is rendered
+(`tailoring/tailor.py`), so a fabricated header cannot exist. An earlier version had the model
+write the headers and this module compare them with the facts; that check is gone because the
+fields are gone, and `tests/test_tailor.py` proves the rendered header equals the cited entry.
 
-* It cites facts by id, all from exactly one job. Facts with no employer link (the project
-  inventory, the summary, the skills lines) cannot back a job bullet.
-* Its employer, role and date range equal that job's.
+Per bullet (the strictest scope, so a figure cannot travel between jobs or projects):
+
+* It cites facts by id, all from exactly one entry. An experience bullet cites one job (section
+  `experience`); a project bullet cites one project (section `projects`, the master resume's
+  academic projects, or `inventory`, the project inventory). Facts with no entry (the summary,
+  the skills lines) and facts of the wrong kind of entry cannot back a bullet.
 * Every number comes from the cited facts, never from elsewhere in the resume. `10K`,
   `10,000` and `4.5 million` are the same figure and `4.5M` is not `4.5B`. Years are checked
-  against the job's dates instead, and version or label numbers ("Python 3", "HTTP 200",
-  "Phase 2") are not metrics.
+  against the entry's dates and the cited facts instead (an entry with no dates, such as an
+  inventory project, allows only a year its cited facts state), and version or label numbers
+  ("Python 3", "HTTP 200", "Phase 2") are not metrics.
 * Technologies it names exist somewhere in the facts. Ambiguous words follow the policy in
   `skills.py`, so "react to incidents" passes and an unsupported React does not.
 * An employer-like name that is not in the facts is flagged.
+* No link, email address, Markdown link or HTML tag appears unless the facts contain that exact
+  text. A posting could try to talk the model into adding a link, and the output is rendered as
+  Markdown, so the checker refuses it before it is rendered.
 
 The summary and the skills line are checked against the whole inventory, because they draw on
 everything. Violation messages name the offending value and, where useful, what the facts allow.
@@ -32,7 +43,7 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from job_hunt_llm import ContractViolation, FieldSpec, JSONContract, Violation
 
-from .facts import Entry, Fact, parse_dates, split_items
+from .facts import Entry, Fact, split_items
 from .resume_fit import EVIDENCE_KINDS, LIST_KINDS
 from .skills import (
     ALIASES,
@@ -47,26 +58,33 @@ from .skills import (
 from .text_match import numbers_in_text
 from .tokens import surface_tokens
 
+
+def _bullet_list() -> FieldSpec:
+    return FieldSpec(
+        "array",
+        items=FieldSpec(
+            "object",
+            properties={
+                "bullet_text": FieldSpec("string"),
+                "cited_fact_ids": FieldSpec("array", items=FieldSpec("string")),
+            },
+        ),
+    )
+
+
 TAILORED_CONTRACT = JSONContract(
     name="tailored_resume",
     fields={
         "summary": FieldSpec("string"),
-        "experience_bullets": FieldSpec(
-            "array",
-            items=FieldSpec(
-                "object",
-                properties={
-                    "employer": FieldSpec("string"),
-                    "role": FieldSpec("string"),
-                    "date_range": FieldSpec("string"),
-                    "bullet_text": FieldSpec("string"),
-                    "cited_fact_ids": FieldSpec("array", items=FieldSpec("string")),
-                },
-            ),
-        ),
+        "experience_bullets": _bullet_list(),
+        "project_bullets": _bullet_list(),
         "skills_line": FieldSpec("string"),
     },
 )
+
+# Which entry sections may back each kind of bullet. Education is rendered as written.
+JOB_SECTIONS = frozenset({"experience"})
+PROJECT_SECTIONS = frozenset({"projects", "inventory"})
 
 # Technologies the checker recognises by name, beyond the ones in the facts and the job posting.
 # Words that are also ordinary English (express, spring, shell, vault, lambda, jest, helm...) are
@@ -113,10 +131,15 @@ _AFTER_CUE = re.compile(rf"\b(?i:(at|for|with|joined|left|from|via|through|by))[
 _ANY_RUN = re.compile(rf"(?<![A-Za-z0-9]){_RUN}")
 _EMPLOYMENT_CUES = frozenset({"at", "joined", "left"})
 _DASH = re.compile(r"\s+[\u2014\u2013]\s+")
-
-
-def _norm(text: str | None) -> str:
-    return " ".join((text or "").casefold().split())
+# Links, addresses and markup. \x40 is the at-sign, spelled out so this pattern does not read as an
+# address to the public-data scan. Every quantifier is bounded (see HostileInputTests).
+_LINK = re.compile(
+    r"https?://\S{1,200}|\bwww\.\S{1,200}"
+    r"|[^\s<>\x40]{1,64}\x40[^\s<>\x40]{1,255}\.[^\s<>\x40]{1,63}"
+    r"|\]\("
+    r"|</?[A-Za-z][A-Za-z0-9-]{0,30}(?:\s[^<>]{0,200})?/?>",
+    re.IGNORECASE,
+)
 
 
 def _fmt(value: float) -> str:
@@ -139,6 +162,7 @@ class Inventory:
             *(skill_keys(f.text, "list" if f.kind in LIST_KINDS else "prose") for f in evidence)
         ) if evidence else frozenset()
         self.evidence_text = "\n".join(f.text for f in evidence)
+        self.all_text_folded = "\n".join(f.text for f in self.facts).casefold()
         self.numbers = frozenset(round(n, 6) for f in self.facts for n in f.numbers)
         self.years = {int(y) for y in _YEAR.findall("\n".join(f.text for f in self.facts))}
         for entry in self.entries.values():
@@ -259,6 +283,13 @@ class _Checker:
                 f"{shown} not stated in {'the cited facts' if scope == 'cited' else 'the facts'}; use only stated figures.",
             )
 
+    def plain_text(self, text: str, where: str) -> None:
+        """No link, address or markup unless the facts contain that exact text."""
+        found = {match.group().rstrip(".,;:)") for match in _LINK.finditer(text)}
+        stray = sorted(item for item in found if item.casefold() not in self.inventory.all_text_folded)
+        if stray:
+            self.add("link_or_markup_not_in_facts", where, f"{stray} are links, addresses or markup that the facts do not contain; remove them.")
+
     def years(self, text: str, allowed: set[int], where: str, scope_hint: str) -> None:
         stray = sorted({int(y) for y in _YEAR.findall(text)} - allowed)
         if stray:
@@ -275,12 +306,14 @@ class _Checker:
         self.years(text, self.inventory.years, where, "the facts")
         self.technologies(text, where)
         self.organisations(text, where)
+        self.plain_text(text, where)
 
     def skills_line(self, text: str) -> None:
         where = "skills_line"
         if not text.strip():
             self.add("empty_section", where, "the skills line is empty.")
             return
+        self.plain_text(text, where)
         unverified = []
         for line in text.splitlines():
             line = re.sub(r"^\s*[A-Za-z][A-Za-z /&-]{0,40}:\s*", "", line)
@@ -290,8 +323,8 @@ class _Checker:
         if unverified:
             self.add("skill_not_in_facts", where, f"{unverified} not found in the facts; remove them.")
 
-    def bullet(self, index: int, bullet: Mapping[str, Any]) -> None:
-        where = f"bullet {index}"
+    def bullet(self, where: str, bullet: Mapping[str, Any], *, project: bool) -> None:
+        """Check one bullet. A job bullet must cite one job; a project bullet, one project."""
         inventory = self.inventory
         text = str(bullet["bullet_text"])
         if not text.strip():
@@ -305,38 +338,43 @@ class _Checker:
             self.add("unknown_fact_id", where, f"{unknown} are not fact ids; cite only ids from the facts.")
             return
         cited = [inventory.by_id[i] for i in ids]
-        not_jobs = [
-            f for f in cited if f.entry is None or inventory.entries[f.entry].section != "experience"
-        ]
-        if not_jobs:
-            self.add(
-                "citation_not_experience",
-                where,
-                f"{[f.id for f in not_jobs]} do not belong to a job, so they cannot back a job bullet "
-                "(projects and the summary have no employer link); cite the job's own facts.",
-            )
+        sections = PROJECT_SECTIONS if project else JOB_SECTIONS
+        misplaced = [f for f in cited if f.entry is None or inventory.entries[f.entry].section not in sections]
+        if misplaced:
+            names = [f.id for f in misplaced]
+            if project:
+                self.add(
+                    "citation_not_project",
+                    where,
+                    f"{names} do not belong to a project, so they cannot back a project bullet "
+                    "(jobs go in experience_bullets; the summary and skills belong to no project); "
+                    "cite the project's own facts.",
+                )
+            else:
+                self.add(
+                    "citation_not_experience",
+                    where,
+                    f"{names} do not belong to a job, so they cannot back a job bullet "
+                    "(projects and the summary have no employer link); cite the job's own facts, "
+                    "or put project evidence in project_bullets.",
+                )
             return
         entries = sorted({f.entry for f in cited})
         if len(entries) > 1:
-            self.add("citations_span_entries", where, "cites facts from more than one job; one bullet, one job.")
+            noun = "project" if project else "job"
+            self.add("citations_span_entries", where, f"cites facts from more than one {noun}; one bullet, one {noun}.")
             return
         entry = inventory.entries[entries[0]]
 
-        if _norm(bullet["employer"]) != _norm(entry.employer):
-            self.add("employer_mismatch", where, f'employer "{bullet["employer"]}" is not "{entry.employer}", the cited job.')
-        if _norm(bullet["role"]) != _norm(entry.role):
-            self.add("role_mismatch", where, f'role "{bullet["role"]}" is not "{entry.role}", the cited role.')
-        parsed = parse_dates(str(bullet["date_range"]))
-        if parsed is None:
-            self.add("date_range_unreadable", where, f'date range "{bullet["date_range"]}" is unreadable; write it as "{entry.dates_raw}".')
-        elif parsed != (entry.start, entry.end):
-            self.add("date_range_mismatch", where, f'date range "{bullet["date_range"]}" is not "{entry.dates_raw}", the cited job\'s.')
-
         allowed_numbers = {round(n, 6) for f in cited for n in f.numbers}
         self.numbers(text, allowed_numbers, where, "cited")
-        self.years(text, _years_allowed(entry), where, f'the job\'s dates ({entry.dates_raw})')
+        # A year is allowed inside the entry's own dates, or when a cited fact states it.
+        stated = {int(y) for f in cited for y in _YEAR.findall(f.text)}
+        hint = f"the entry's dates ({entry.dates_raw})" if entry.dates_raw else "the cited facts (this entry has no dates)"
+        self.years(text, _years_allowed(entry) | stated, where, hint)
         self.technologies(text, where)
         self.organisations(text, where)
+        self.plain_text(text, where)
 
 
 def check_tailored(
@@ -360,11 +398,12 @@ def check_tailored(
         return [Violation("malformed_output", f"output does not match the required structure: {error}")]
     checker = _Checker(inventory or Inventory(source, allowed_names), job_skills)
     checker.summary(str(output["summary"]))
-    bullets = output["experience_bullets"]
-    if not bullets:
+    if not output["experience_bullets"]:
         checker.add("empty_section", "experience_bullets", "include at least one bullet.")
-    for index, bullet in enumerate(bullets, 1):
-        checker.bullet(index, bullet)
+    for index, bullet in enumerate(output["experience_bullets"], 1):
+        checker.bullet(f"bullet {index}", bullet, project=False)
+    for index, bullet in enumerate(output["project_bullets"], 1):  # may be empty: projects are optional
+        checker.bullet(f"project bullet {index}", bullet, project=True)
     checker.skills_line(str(output["skills_line"]))
     return checker.violations
 

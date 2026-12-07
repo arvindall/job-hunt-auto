@@ -2,6 +2,12 @@
 
 This file explains how the resume-tailoring project works, why it is structured this way, what problems came up during development, and how to debug them.
 
+> **Superseded in part (Step 2.6).** This file documents the old single-prompt script and its
+> `OUTPUT_MODE` design. The current design is: local scoring and gating (`tailoring/resume_fit.py`),
+> a cached prefix of verified facts (`tailoring/tailor_prompt.py`), model output that cites fact ids
+> and is checked by `tailoring/fact_checker.py`, and headings copied from the cited entries
+> (`tailoring/tailor_render.py`). See `QUICK_REFERENCE.md` for commands and `AGENTS.md` for the rules.
+
 If you just want to run the project, use `README.md`.
 If you only want commands, use `QUICK_REFERENCE.md`.
 

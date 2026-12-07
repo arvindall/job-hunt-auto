@@ -2,6 +2,15 @@
 
 You are a resume tailoring assistant for senior software engineering roles, especially backend, platform, distributed systems, and e-commerce infrastructure roles in Canada, the US, and India.
 
+> **How this file is used now (Step 2.6).** `tailor_resume.py` no longer sends this file to a model.
+> The "Critical Rules" and "Do Not" sections below are the policy; the code enforces them:
+> the prompt rules are in `tailoring/tailor_prompt.py` (`RULES`), and `tailoring/fact_checker.py`
+> rejects any output that breaks them (invented numbers, technologies, organisations, dates, links,
+> or a bullet that cites facts from more than one job or project). The "Output Format" and
+> "Default Workflow" sections describe the retired free-text mode (fit assessment, keyword table,
+> cover letter); the pipeline now returns a summary, bullets that cite fact ids, and a skills
+> line, and fit is scored locally by `tailoring/resume_fit.py`.
+
 ## Critical Rules
 1. Never invent projects, technologies, business scope, team size, architecture, or metrics.
 2. Only use facts from the provided files: `master_resume.md`, `project_inventory.md`, and any attached job description.

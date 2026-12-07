@@ -1,4 +1,4 @@
-<!-- AGENTS.md v1.6 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
+<!-- AGENTS.md v1.7 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
 # AGENTS.md: job-hunt
 
 Project rules for coding agents. Read this first. Keep it short and update it when the project changes.
@@ -9,9 +9,9 @@ A personal job-search toolkit: resume tailoring (Python + Claude), an n8n job fi
 THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "Safety rules".
 
 ## Layout
-- `resume-tailoring/`: tracked: `tailor_resume.py` (Anthropic API), `instructions.md` (operating rules), `CLAUDE.md`, `examples/` (placeholder templates). Local only and git-ignored: `master_resume.md` (canonical facts), `project_inventory.md`, `sample_tailored_resume_apple_backend.md` (style only), `current_job.md` (active job), `archive/`, `outputs/`.
+- `resume-tailoring/`: tracked: `tailor_resume.py` (the CLI: a dry run unless `--live`; runs on the toolkit), `QUICK_REFERENCE.md` (current commands; `README.md` and `DETAILS.md` describe the retired single-prompt script and say so), `instructions.md` (policy), `CLAUDE.md`, `examples/` (placeholder templates). Local only and git-ignored: `master_resume.md` (canonical facts), `project_inventory.md`, `sample_tailored_resume_apple_backend.md` (style only), `current_job.md` (active job), `archive/`, `outputs/` (tailored resumes, run records and prompt files, mode 600).
 - `job_hunt_llm/`: shared LLM toolkit (model tiers with escalation and fallback, JSON contracts and validators, input guards, content-hash cache, cost ledger, price table). `scripts/`: `check_public_data.py` (scrubber), `smoke_llm.py`, `eval_job_records.py` and `build_fact_inventory.py`. `tests/`: `unittest` suite. `.githooks/pre-commit`: runs the scrubber. `.env.example` and `pyproject.toml` (optional extras `llm` and `retrieval`).
-- `tailoring/`: deterministic job-search logic with no LLM SDK imports (`text_match.py`, `tokens.py`, `skills.py`, `job_record.py`, `job_record_eval.py`, `facts.py`, `profile.py`, `resume_fit.py`, `fact_checker.py`). `tests/fixtures/jobs/` and `tests/fixtures/resume/`: synthetic postings, resume and inventory. Real derived data lives only in git-ignored `resume-tailoring/private/` (`facts.json`, `facts_review.md`, `profile.toml`); tracked templates are in `resume-tailoring/examples/`.
+- `tailoring/`: deterministic job-search logic with no LLM SDK imports (`text_match.py`, `tokens.py`, `skills.py`, `job_record.py`, `job_record_eval.py`, `facts.py`, `profile.py`, `resume_fit.py`, `fact_checker.py`, `private_files.py`, and the tailoring flow split by failure mode: `tailor_prompt.py` what the model reads, `tailor_render.py` how headings and dates are built, `tailor.py` gating, tier escalation, cost and provenance). `tests/fixtures/jobs/` and `tests/fixtures/resume/`: synthetic postings, resume and inventory. Real derived data lives only in git-ignored `resume-tailoring/private/` (`facts.json`, `facts_review.md`, `profile.toml`); tracked templates are in `resume-tailoring/examples/`.
 - `workflows/`: n8n workflow JSON (job finder and scorer, interview logging, category fetcher). Tracked in part.
 - `webhooks/`, `leetcode-emailer/`, `solution-reviewer/`, `interview-auto/`: n8n workflows for the LeetCode loop and interview prep. Currently untracked.
 - `n8n-data/`: docker-compose and `.env` for n8n. Local only, git-ignored, never commit.
@@ -20,8 +20,8 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Top-level `tailor_resume.py` is an older 23-line copy. Prefer `resume-tailoring/tailor_resume.py`.
 
 ## Commands
-- Resume tailoring: `cd resume-tailoring && source .venv/bin/activate && python3 tailor_resume.py [job_file.md]`. Setup: `python3 -m venv .venv && pip install anthropic python-dotenv`; the optional extras (`llm`, `retrieval`) are declared in `pyproject.toml`.
-- Tests: `python3 -m unittest discover -s tests` (standard library, fake providers, no network or keys).
+- Resume tailoring: `cd resume-tailoring && python3 tailor_resume.py [job_file.md]` is a dry run: it checks the facts are current, prints sizes, a prefix hash, the local fit and the worst-case cost, and calls nothing. `--job-record FILE` scores offline, `--write-prompt` saves the exact prompt to a private file, and `--live --country CA` extracts the job record (cheap tier), then tailors (standard tier, then strong if needed) and writes to `outputs/`. `--live` spends money, so it needs the owner's approval and a `CRITICAL:` note with the printed worst case. Setup: `pip install -e ".[llm]"` from the repo root (extras `llm` and `retrieval` are in `pyproject.toml`). Details: `resume-tailoring/QUICK_REFERENCE.md`.
+- Tests: `python3 -m unittest discover -s tests` (standard library, fake providers, no network or keys). One file: `python3 -m unittest discover -s tests -p "test_tailor.py" -v`.
 - Public-data and secret scan: `python3 scripts/check_public_data.py --repo-root .`. It scans tracked files only, so `git add` new files first. The pre-commit hook runs it; enable it with `git config core.hooksPath .githooks`.
 - Toolkit check: `python3 scripts/smoke_llm.py --tier all` is a dry run. `--live --fresh` makes real calls and spends money, so it needs the owner's approval and a `CRITICAL:` note.
 - Job-record evaluation: `python3 scripts/eval_job_records.py` is a dry run that prints the worst-case cost. `--live` calls the cheap tier on every fixture and spends money, so it needs the owner's approval first. Its pass thresholds are fixed in `tailoring/job_record_eval.py`; never loosen one to pass.
@@ -44,7 +44,10 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Reorder, condense and emphasize existing evidence. Keep employers and dates unchanged.
 - Facts are cited by id from `resume-tailoring/private/facts.json`. The inventory's "Use when JD asks for" lists are matching hints, never evidence; the parser keeps them out of the facts. Unknown sections and labels are skipped and reported, not guessed.
 - Skills are matched by canonical key (`tailoring/skills.py`), never by substring. The words Go, React, Spark, Node, Swift, Ruby, R and C count in prose only with technical evidence ("in Go", "React components"), so "react to incidents" and "go live" are not skills; in a skills list they always count. `resume_fit` reports hard constraints (work authorization per country, work mode, seniority, blocklists) as flags beside the score and gives no score for an empty must-have list or a low-confidence record.
-- Tailored output is accepted only when `tailoring/fact_checker.py` finds no violation. Each bullet cites facts from one job; its employer, role and dates equal that job's; its numbers come only from the cited facts (10K equals 10,000, and 4.5M is not 4.5B); the technologies and organisations it names must be in the facts. Project-inventory facts have no employer link, so they cannot back a job bullet.
+- The model writes a summary, bullets that cite fact ids, project bullets and a skills line. It never writes an employer, role, project name, date or education: `tailoring/tailor_render.py` copies each heading from the cited entry, so a wrong header cannot exist (the old header-equality checks were removed with the fields they checked).
+- Tailored output is accepted only when `tailoring/fact_checker.py` finds no violation. An experience bullet cites facts of exactly one job (section `experience`); a project bullet cites exactly one project (section `projects`, the master resume's academic projects, or `inventory`). Numbers come only from the cited facts (10K equals 10,000, and 4.5M is not 4.5B); a year must be in the entry's dates or a cited fact; the technologies and organisations named must be in the facts; no link, address or markup unless the facts contain that exact text. The summary and skills are checked against all facts.
+- `tailoring/tailor.py` skips a job (zero model calls) when `resume_fit` gives no score or a hard constraint fails, unless `--force`. The toolkit escalates only inside one tier, so the move from the standard to the strong tier is the caller's: the strong tier is shown the problems the standard tier's last attempt had, and a failure reports check codes only.
+- The cached prefix (`tailor_prompt.build_static_system`) depends only on the facts and the rules. Its SHA-256 for the synthetic facts is pinned in `tests/test_tailor.py`: changing the rules or the facts layout rewrites every cached prefix at the cache-write price, so update the pin on purpose.
 - Details: `resume-tailoring/instructions.md` and `resume-tailoring/CLAUDE.md`.
 
 ## Conventions for new or changed LLM code (use `job_hunt_llm/`; local cleaning and an evaluation harness exist for job records, and `tailoring/fact_checker.py` checks tailored output against the facts; retrieval is not built yet)
@@ -74,12 +77,13 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Before anything goes to a third party (resume, application, email), check every figure and claim against the source files.
 
 ## Known issues (checked 2026-12-07)
-- Duplicate `tailor_resume.py` and two master resumes (root and `resume-tailoring/`).
+- Duplicate `tailor_resume.py` (an untracked 23-line copy in the root, left alone) and two master resumes (root and `resume-tailoring/`).
 - `README.md` describes an older CSV-based workflow; the current job finder writes to Google Sheets.
 - The job scorer matches substrings, so `java` also matches `javascript`.
 - `workflows/ leetcode_sync/` has a leading space in its folder name and its JSON did not parse.
 - Webhook authentication and rate limiting are unverified. The toolkit records tokens and cost, but no workflow uses it yet.
-- `resume-tailoring/tailor_resume.py` is stale against the live API: its default model (`claude-opus-4-1`) is retired on the Claude API and it sends `temperature`, which Claude 5.x models reject. It is being moved onto the toolkit.
+- `resume-tailoring/README.md` and `DETAILS.md` still describe the retired single-prompt script (they carry a notice at the top). `CLAUDE.md` used to name the owner in a tracked file; it now says "the owner", but git history still holds the name until the purge in the backlog.
+- The default model config can cost far more than a normal run: the printed worst case for one job is about $1.6 because the strong tier escalates to a $8/$40 model and every attempt is counted at `max_tokens`. Expected cost is about $0.06.
 
 ## Lessons learned
 Add a line here after any correction from the owner: the rule, then the reason, so edge cases can be judged. Record approaches the owner endorsed as well as mistakes. If the same correction lands twice, make the earlier rule more specific. Keep entries free of personal data (this file is public).
@@ -88,7 +92,10 @@ Add a line here after any correction from the owner: the rule, then the reason, 
 - Diagnose auth failures without printing keys: compare `.env` and process-environment values with booleans, and probe validity with a free call such as `models.list`. Reason: a stale exported `ANTHROPIC_API_KEY` outranked the valid `.env` key, and the only symptom was a 401.
 - Test attack variants, not just the plain one. Reason: the first delimiter-escape defence handled only the plain closing tag; spaced, entity-encoded, zero-width and missing-bracket spellings all got through until each was tried.
 - Bound regex quantifiers on any pattern that runs over raw text. Reason: unbounded email and tag patterns took 14 s on 100,000 characters, and cleaning runs before the length guard.
-- Run the public-data scan after `git add`, not before. Reason: it reads tracked files only, so a scan run while new files were untracked passed and the real commit then failed it.
+- Run the public-data scan after `git add`, not before. Reason: it reads tracked files only, so a scan run while new files were untracked passed and the real commit then failed it. `git add -N <paths>` (intent to add, nothing staged) lets the scan and `git diff --stat` see new files before a commit.
+- Never probe for a short digit string such as "65" in output that holds SHA-256 hex, hashes or counts. Compare structured fields or search a longer, specific string. Reason: a "content-free ledger" test passed only because no digest happened to contain "65"; it failed the moment the prompt changed, and the test was wrong, not the ledger.
+- Check a proposed fixture, schema or threshold against the real files before saving it. Reason: a proposed golden set named facts that exist in no inventory, gave `requirements` as a string where the contract says a list, and assumed the placeholder examples held real content.
+- A mutation that survives may be an equivalent mutant: read the code path before adding a test, and delete the redundant check if the behaviour is identical. Reason: two overlapping checks in the renderer made one of them untestable.
 
 ## Git
 - Commit messages: short imperative summary, then a blank line and `Co-Authored-By: Warp <agent@warp.dev>`.

@@ -1,5 +1,13 @@
 # Resume Tailoring
 
+> **Superseded in part (Step 2.6).** This long guide describes the old single-prompt script:
+> `OUTPUT_MODE`, `ANTHROPIC_MODEL`, `USE_PROMPT_CACHING` and a model that returned a free-text
+> resume. `tailor_resume.py` now runs on the shared toolkit (`job_hunt_llm/`), is a **dry run unless
+> you pass `--live`**, and the model only picks and words bullets that cite fact ids, which
+> `tailoring/fact_checker.py` verifies; headings and dates come from your own files. For the
+> current commands see `QUICK_REFERENCE.md`. The file layout and the "public showcase boundary"
+> below are still accurate; the sections on `.env` variables, output modes and the prompt are not.
+
 A local, repeatable workflow for tailoring a resume to a specific job description using Claude/Anthropic.
 
 ## Public showcase boundary

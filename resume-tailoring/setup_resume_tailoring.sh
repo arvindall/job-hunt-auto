@@ -57,7 +57,7 @@ if [ ! -d ".venv" ]; then
   echo "  cd $BASE_DIR"
   echo "  python3 -m venv .venv"
   echo "  source .venv/bin/activate"
-  echo "  pip install anthropic python-dotenv"
+  echo "  pip install -e '../[llm]'    # anthropic, groq, python-dotenv, from the repo root"
 fi
 
 echo
