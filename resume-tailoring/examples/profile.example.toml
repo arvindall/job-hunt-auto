@@ -1,0 +1,21 @@
+# Candidate profile template. Copy to resume-tailoring/private/profile.toml (git-ignored) and
+# edit THAT copy. Never put real values in this tracked file. Every value below is a placeholder,
+# not a statement about anyone.
+
+# One line per country you search in. Status is one of:
+#   citizen, permanent_resident, work_permit, needs_sponsorship
+# A posting that says "no sponsorship" is a hard fail for needs_sponsorship in that country only.
+[work_authorization]
+CA = "work_permit"
+US = "needs_sponsorship"
+
+[preferences]
+# Any of: remote, hybrid, onsite
+work_modes = ["remote", "hybrid"]
+# Any of: intern, junior, mid, senior, staff, principal, lead
+target_seniority = ["senior", "staff"]
+
+[blocked]
+# Matched against the company name and the job title. Leave a list empty to block nothing.
+companies = ["Example Staffing Agency"]
+title_keywords = ["intern", "unpaid"]

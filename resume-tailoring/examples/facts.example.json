@@ -1,0 +1,1210 @@
+{
+  "schema": "facts-v1",
+  "derivation": "tokens-v1",
+  "sources": {
+    "master_resume.synthetic.md": {
+      "sha256": "964d25147c3afed068a4db375e682c69af73e97e33490217222763a551c80cb2",
+      "lines": 49
+    },
+    "project_inventory.synthetic.md": {
+      "sha256": "5bf0b9207f245f8d71d9e3f1ef8da3e34534ba561da11ffa71a3a6f98048a4f0",
+      "lines": 35
+    }
+  },
+  "entries": [
+    {
+      "id": "mr-exp-e99d18b86",
+      "source": "master_resume.synthetic.md",
+      "section": "experience",
+      "group": null,
+      "name": "Northwind Systems — Senior Backend Engineer",
+      "employer": "Northwind Systems",
+      "role": "Senior Backend Engineer",
+      "start": "2021-01",
+      "end": "present",
+      "dates_raw": "Jan 2021 - Present",
+      "meta": [
+        "Exampletown, EX"
+      ],
+      "line": 15,
+      "use_when": []
+    },
+    {
+      "id": "mr-exp-ed7a4ad8d",
+      "source": "master_resume.synthetic.md",
+      "section": "experience",
+      "group": null,
+      "name": "Harbor Analytics — Software Engineer",
+      "employer": "Harbor Analytics",
+      "role": "Software Engineer",
+      "start": "2018-03",
+      "end": "2020-12",
+      "dates_raw": "Mar 2018 - Dec 2020",
+      "meta": [
+        "Sampletown, EX"
+      ],
+      "line": 21,
+      "use_when": []
+    },
+    {
+      "id": "mr-exp-efa1d4836",
+      "source": "master_resume.synthetic.md",
+      "section": "experience",
+      "group": null,
+      "name": "Tidewater Labs — Intern",
+      "employer": "Tidewater Labs",
+      "role": "Intern",
+      "start": "2017-06",
+      "end": "2017-08",
+      "dates_raw": "Jun 2017 - Aug 2017",
+      "meta": [
+        "Sampletown, EX"
+      ],
+      "line": 27,
+      "use_when": []
+    },
+    {
+      "id": "mr-prj-e1e44bb09",
+      "source": "master_resume.synthetic.md",
+      "section": "projects",
+      "group": null,
+      "name": "Capstone Router — Distributed Key-Value Store",
+      "employer": null,
+      "role": null,
+      "start": "2018-05",
+      "end": null,
+      "dates_raw": "May 2018",
+      "meta": [
+        "Example State University"
+      ],
+      "line": 32,
+      "use_when": []
+    },
+    {
+      "id": "mr-prj-edb259ca0",
+      "source": "master_resume.synthetic.md",
+      "section": "projects",
+      "group": null,
+      "name": "Lane Detector",
+      "employer": null,
+      "role": null,
+      "start": "2017-04",
+      "end": null,
+      "dates_raw": "Apr 2017",
+      "meta": [],
+      "line": 36,
+      "use_when": []
+    },
+    {
+      "id": "mr-edu-e161c7180",
+      "source": "master_resume.synthetic.md",
+      "section": "education",
+      "group": null,
+      "name": "Example State University",
+      "employer": null,
+      "role": null,
+      "start": "2013-09",
+      "end": "2017-05",
+      "dates_raw": "Sep 2013 - May 2017",
+      "meta": [
+        "B.S., Computer Science",
+        "Exampletown, EX"
+      ],
+      "line": 41,
+      "use_when": []
+    },
+    {
+      "id": "mr-edu-e7dfb6275",
+      "source": "master_resume.synthetic.md",
+      "section": "education",
+      "group": null,
+      "name": "Sample Community College",
+      "employer": null,
+      "role": null,
+      "start": "2011",
+      "end": "2013",
+      "dates_raw": "2011 - 2013",
+      "meta": [
+        "A.S., Mathematics",
+        "Sampletown, EX"
+      ],
+      "line": 44,
+      "use_when": []
+    },
+    {
+      "id": "pi-inv-e4099bc6b",
+      "source": "project_inventory.synthetic.md",
+      "section": "inventory",
+      "group": "Backend",
+      "name": "Order Event Pipeline",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "dates_raw": null,
+      "meta": [],
+      "line": 4,
+      "use_when": [
+        "Kubernetes",
+        "event-driven systems",
+        "stream processing"
+      ]
+    },
+    {
+      "id": "pi-inv-e5d75c048",
+      "source": "project_inventory.synthetic.md",
+      "section": "inventory",
+      "group": "Backend",
+      "name": "Internal CLI Toolkit",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "dates_raw": null,
+      "meta": [],
+      "line": 18,
+      "use_when": []
+    },
+    {
+      "id": "pi-inv-ebeffbe73",
+      "source": "project_inventory.synthetic.md",
+      "section": "inventory",
+      "group": "Data",
+      "name": "Reporting Warehouse",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "dates_raw": null,
+      "meta": [],
+      "line": 28,
+      "use_when": []
+    }
+  ],
+  "facts": [
+    {
+      "id": "mr-sum-06eeb2de",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        6
+      ],
+      "section": "summary",
+      "kind": "summary",
+      "label": null,
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Backend engineer with 8+ years of experience building distributed services in Go, Python and SQL.",
+      "items": [],
+      "tokens": [
+        "and",
+        "backend",
+        "building",
+        "distributed",
+        "engineer",
+        "experience",
+        "go",
+        "in",
+        "of",
+        "python",
+        "services",
+        "sql",
+        "with",
+        "years"
+      ],
+      "numbers": [
+        8.0
+      ]
+    },
+    {
+      "id": "mr-ski-f6a4fe2f",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        9
+      ],
+      "section": "skills",
+      "kind": "skills",
+      "label": "Languages",
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Go, Python, C/C++, SQL (Postgres, MySQL)",
+      "items": [
+        "Go",
+        "Python",
+        "C/C++",
+        "SQL (Postgres, MySQL)"
+      ],
+      "tokens": [
+        "c/c++",
+        "go",
+        "mysql",
+        "postgres",
+        "python",
+        "sql"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-ski-b2b4d480",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        10
+      ],
+      "section": "skills",
+      "kind": "skills",
+      "label": "Backend / Frameworks",
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "gRPC, FastAPI, Spring Boot",
+      "items": [
+        "gRPC",
+        "FastAPI",
+        "Spring Boot"
+      ],
+      "tokens": [
+        "boot",
+        "fastapi",
+        "grpc",
+        "spring"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-ski-fc63e73d",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        11
+      ],
+      "section": "skills",
+      "kind": "skills",
+      "label": "Platforms / Infra",
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "AWS, Kubernetes, Docker, CI/CD, Terraform",
+      "items": [
+        "AWS",
+        "Kubernetes",
+        "Docker",
+        "CI/CD",
+        "Terraform"
+      ],
+      "tokens": [
+        "aws",
+        "ci/cd",
+        "docker",
+        "kubernetes",
+        "terraform"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-ski-8de5c34b",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        12
+      ],
+      "section": "skills",
+      "kind": "skills",
+      "label": "Observability / Testing",
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Prometheus, Grafana, pytest",
+      "items": [
+        "Prometheus",
+        "Grafana",
+        "pytest"
+      ],
+      "tokens": [
+        "grafana",
+        "prometheus",
+        "pytest"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-exp-efe6e5f6",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        15,
+        16
+      ],
+      "section": "experience",
+      "kind": "employment",
+      "label": null,
+      "entry": "mr-exp-e99d18b86",
+      "employer": "Northwind Systems",
+      "role": "Senior Backend Engineer",
+      "start": "2021-01",
+      "end": "present",
+      "text": "Northwind Systems — Senior Backend Engineer\nExampletown, EX | Jan 2021 - Present",
+      "items": [],
+      "tokens": [
+        "backend",
+        "engineer",
+        "ex",
+        "exampletown",
+        "jan",
+        "northwind",
+        "present",
+        "senior",
+        "systems"
+      ],
+      "numbers": [
+        2021.0
+      ]
+    },
+    {
+      "id": "mr-exp-fa5b2891",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        17
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-e99d18b86",
+      "employer": "Northwind Systems",
+      "role": "Senior Backend Engineer",
+      "start": "2021-01",
+      "end": "present",
+      "text": "Cut p99 latency from 480 ms to 190 ms across 18 services by rewriting hot paths in Go.",
+      "items": [],
+      "tokens": [
+        "across",
+        "by",
+        "cut",
+        "from",
+        "go",
+        "hot",
+        "in",
+        "latency",
+        "ms",
+        "p99",
+        "paths",
+        "rewriting",
+        "services",
+        "to"
+      ],
+      "numbers": [
+        18.0,
+        190.0,
+        480.0
+      ]
+    },
+    {
+      "id": "mr-exp-2928d105",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        18
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-e99d18b86",
+      "employer": "Northwind Systems",
+      "role": "Senior Backend Engineer",
+      "start": "2021-01",
+      "end": "present",
+      "text": "Moved 120,000 daily batch jobs to Kubernetes while keeping 99.95% uptime.",
+      "items": [],
+      "tokens": [
+        "batch",
+        "daily",
+        "jobs",
+        "keeping",
+        "kubernetes",
+        "moved",
+        "to",
+        "uptime",
+        "while"
+      ],
+      "numbers": [
+        99.95,
+        120000.0
+      ]
+    },
+    {
+      "id": "mr-exp-09f28d77",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        19
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-e99d18b86",
+      "employer": "Northwind Systems",
+      "role": "Senior Backend Engineer",
+      "start": "2021-01",
+      "end": "present",
+      "text": "Mentored 4 engineers and led the on-call rotation.",
+      "items": [],
+      "tokens": [
+        "and",
+        "engineers",
+        "led",
+        "mentored",
+        "on-call",
+        "rotation",
+        "the"
+      ],
+      "numbers": [
+        4.0
+      ]
+    },
+    {
+      "id": "mr-exp-6f0ab9e4",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        21,
+        22
+      ],
+      "section": "experience",
+      "kind": "employment",
+      "label": null,
+      "entry": "mr-exp-ed7a4ad8d",
+      "employer": "Harbor Analytics",
+      "role": "Software Engineer",
+      "start": "2018-03",
+      "end": "2020-12",
+      "text": "Harbor Analytics — Software Engineer\nSampletown, EX | Mar 2018 - Dec 2020",
+      "items": [],
+      "tokens": [
+        "analytics",
+        "dec",
+        "engineer",
+        "ex",
+        "harbor",
+        "mar",
+        "sampletown",
+        "software"
+      ],
+      "numbers": [
+        2018.0,
+        2020.0
+      ]
+    },
+    {
+      "id": "mr-exp-7b223688",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        23
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-ed7a4ad8d",
+      "employer": "Harbor Analytics",
+      "role": "Software Engineer",
+      "start": "2018-03",
+      "end": "2020-12",
+      "text": "Built FastAPI ingestion pipelines handling 4.5M events per day.",
+      "items": [],
+      "tokens": [
+        "4.5m",
+        "built",
+        "day",
+        "events",
+        "fastapi",
+        "handling",
+        "ingestion",
+        "per",
+        "pipelines"
+      ],
+      "numbers": [
+        4.5
+      ]
+    },
+    {
+      "id": "mr-exp-ae76e570",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        24
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-ed7a4ad8d",
+      "employer": "Harbor Analytics",
+      "role": "Software Engineer",
+      "start": "2018-03",
+      "end": "2020-12",
+      "text": "Saved $50K per year by retiring unused cloud resources.",
+      "items": [],
+      "tokens": [
+        "50k",
+        "by",
+        "cloud",
+        "per",
+        "resources",
+        "retiring",
+        "saved",
+        "unused",
+        "year"
+      ],
+      "numbers": [
+        50000.0
+      ]
+    },
+    {
+      "id": "mr-exp-81ea6547",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        25
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-ed7a4ad8d",
+      "employer": "Harbor Analytics",
+      "role": "Software Engineer",
+      "start": "2018-03",
+      "end": "2020-12",
+      "text": "Wrote runbooks so teams can react to incidents faster.",
+      "items": [],
+      "tokens": [
+        "can",
+        "faster",
+        "incidents",
+        "react",
+        "runbooks",
+        "so",
+        "teams",
+        "to",
+        "wrote"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-exp-129b1b0d",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        27,
+        28
+      ],
+      "section": "experience",
+      "kind": "employment",
+      "label": null,
+      "entry": "mr-exp-efa1d4836",
+      "employer": "Tidewater Labs",
+      "role": "Intern",
+      "start": "2017-06",
+      "end": "2017-08",
+      "text": "Tidewater Labs — Intern\nSampletown, EX | Jun 2017 - Aug 2017",
+      "items": [],
+      "tokens": [
+        "aug",
+        "ex",
+        "intern",
+        "jun",
+        "labs",
+        "sampletown",
+        "tidewater"
+      ],
+      "numbers": [
+        2017.0
+      ]
+    },
+    {
+      "id": "mr-exp-2d8cb611",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        29
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-efa1d4836",
+      "employer": "Tidewater Labs",
+      "role": "Intern",
+      "start": "2017-06",
+      "end": "2017-08",
+      "text": "Wrote Python scripts to automate nightly report generation.",
+      "items": [],
+      "tokens": [
+        "automate",
+        "generation",
+        "nightly",
+        "python",
+        "report",
+        "scripts",
+        "to",
+        "wrote"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-prj-845fff14",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        32,
+        33
+      ],
+      "section": "projects",
+      "kind": "project",
+      "label": null,
+      "entry": "mr-prj-e1e44bb09",
+      "employer": null,
+      "role": null,
+      "start": "2018-05",
+      "end": null,
+      "text": "Capstone Router — Distributed Key-Value Store\nExample State University | May 2018",
+      "items": [],
+      "tokens": [
+        "capstone",
+        "distributed",
+        "example",
+        "key-value",
+        "may",
+        "router",
+        "state",
+        "store",
+        "university"
+      ],
+      "numbers": [
+        2018.0
+      ]
+    },
+    {
+      "id": "mr-prj-d1878295",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        34
+      ],
+      "section": "projects",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-prj-e1e44bb09",
+      "employer": null,
+      "role": null,
+      "start": "2018-05",
+      "end": null,
+      "text": "Implemented Raft consensus in Go with 3 and 5 node clusters.",
+      "items": [],
+      "tokens": [
+        "and",
+        "clusters",
+        "consensus",
+        "go",
+        "implemented",
+        "in",
+        "node",
+        "raft",
+        "with"
+      ],
+      "numbers": [
+        3.0,
+        5.0
+      ]
+    },
+    {
+      "id": "mr-prj-03e13725",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        36,
+        37
+      ],
+      "section": "projects",
+      "kind": "project",
+      "label": null,
+      "entry": "mr-prj-edb259ca0",
+      "employer": null,
+      "role": null,
+      "start": "2017-04",
+      "end": null,
+      "text": "Lane Detector\nApr 2017",
+      "items": [],
+      "tokens": [
+        "apr",
+        "detector",
+        "lane"
+      ],
+      "numbers": [
+        2017.0
+      ]
+    },
+    {
+      "id": "mr-prj-95f8b076",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        38
+      ],
+      "section": "projects",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-prj-edb259ca0",
+      "employer": null,
+      "role": null,
+      "start": "2017-04",
+      "end": null,
+      "text": "Trained a small CNN in Python that reached 92% accuracy.",
+      "items": [],
+      "tokens": [
+        "a",
+        "accuracy",
+        "cnn",
+        "in",
+        "python",
+        "reached",
+        "small",
+        "that",
+        "trained"
+      ],
+      "numbers": [
+        92.0
+      ]
+    },
+    {
+      "id": "mr-edu-63f8a9b2",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        41,
+        42
+      ],
+      "section": "education",
+      "kind": "education",
+      "label": null,
+      "entry": "mr-edu-e161c7180",
+      "employer": null,
+      "role": null,
+      "start": "2013-09",
+      "end": "2017-05",
+      "text": "Example State University\nB.S., Computer Science | Exampletown, EX | Sep 2013 - May 2017",
+      "items": [],
+      "tokens": [
+        "b.s",
+        "computer",
+        "ex",
+        "example",
+        "exampletown",
+        "may",
+        "science",
+        "sep",
+        "state",
+        "university"
+      ],
+      "numbers": [
+        2013.0,
+        2017.0
+      ]
+    },
+    {
+      "id": "mr-edu-f0ebe3aa",
+      "source": "master_resume.synthetic.md",
+      "lines": [
+        44,
+        45
+      ],
+      "section": "education",
+      "kind": "education",
+      "label": null,
+      "entry": "mr-edu-e7dfb6275",
+      "employer": null,
+      "role": null,
+      "start": "2011",
+      "end": "2013",
+      "text": "Sample Community College\nA.S., Mathematics | Sampletown, EX | 2011 - 2013",
+      "items": [],
+      "tokens": [
+        "a.s",
+        "college",
+        "community",
+        "ex",
+        "mathematics",
+        "sample",
+        "sampletown"
+      ],
+      "numbers": [
+        2011.0,
+        2013.0
+      ]
+    },
+    {
+      "id": "pi-inv-73e7620b",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        4
+      ],
+      "section": "inventory",
+      "kind": "project",
+      "label": null,
+      "entry": "pi-inv-e4099bc6b",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Order Event Pipeline",
+      "items": [],
+      "tokens": [
+        "event",
+        "order",
+        "pipeline"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-79017f82",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        5
+      ],
+      "section": "inventory",
+      "kind": "domain",
+      "label": "Domain",
+      "entry": "pi-inv-e4099bc6b",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Event-driven backend / data platform",
+      "items": [],
+      "tokens": [
+        "backend",
+        "data",
+        "event-driven",
+        "platform"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-59780a01",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        6
+      ],
+      "section": "inventory",
+      "kind": "role_shape",
+      "label": "Role shape",
+      "entry": "pi-inv-e4099bc6b",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Senior engineer, owned design and delivery",
+      "items": [],
+      "tokens": [
+        "and",
+        "delivery",
+        "design",
+        "engineer",
+        "owned",
+        "senior"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-1516992c",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        7
+      ],
+      "section": "inventory",
+      "kind": "technologies",
+      "label": "Technologies",
+      "entry": "pi-inv-e4099bc6b",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Go, Kafka, PostgreSQL, SQL (window functions, CTEs), AWS",
+      "items": [
+        "Go",
+        "Kafka",
+        "PostgreSQL",
+        "SQL (window functions, CTEs)",
+        "AWS"
+      ],
+      "tokens": [
+        "aws",
+        "ctes",
+        "functions",
+        "go",
+        "kafka",
+        "postgresql",
+        "sql",
+        "window"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-1221b5a9",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        9
+      ],
+      "section": "inventory",
+      "kind": "core_fact",
+      "label": "Core facts",
+      "entry": "pi-inv-e4099bc6b",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Designed an order-event pipeline processing 4.5M events per day.",
+      "items": [],
+      "tokens": [
+        "4.5m",
+        "an",
+        "day",
+        "designed",
+        "events",
+        "order-event",
+        "per",
+        "pipeline",
+        "processing"
+      ],
+      "numbers": [
+        4.5
+      ]
+    },
+    {
+      "id": "pi-inv-c33706f1",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        10
+      ],
+      "section": "inventory",
+      "kind": "core_fact",
+      "label": "Core facts",
+      "entry": "pi-inv-e4099bc6b",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Cut consumer lag from 12 minutes to under 30 seconds.",
+      "items": [],
+      "tokens": [
+        "consumer",
+        "cut",
+        "from",
+        "lag",
+        "minutes",
+        "seconds",
+        "to",
+        "under"
+      ],
+      "numbers": [
+        12.0,
+        30.0
+      ]
+    },
+    {
+      "id": "pi-inv-ebaf5e23",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        11
+      ],
+      "section": "inventory",
+      "kind": "core_fact",
+      "label": "Core facts",
+      "entry": "pi-inv-e4099bc6b",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Kept 99.9% availability over 18 months.",
+      "items": [],
+      "tokens": [
+        "availability",
+        "kept",
+        "months",
+        "over"
+      ],
+      "numbers": [
+        18.0,
+        99.9
+      ]
+    },
+    {
+      "id": "pi-inv-bb7a8aad",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        18
+      ],
+      "section": "inventory",
+      "kind": "project",
+      "label": null,
+      "entry": "pi-inv-e5d75c048",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Internal CLI Toolkit",
+      "items": [],
+      "tokens": [
+        "cli",
+        "internal",
+        "toolkit"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-07116c5b",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        19
+      ],
+      "section": "inventory",
+      "kind": "domain",
+      "label": "Domain",
+      "entry": "pi-inv-e5d75c048",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Developer tooling",
+      "items": [],
+      "tokens": [
+        "developer",
+        "tooling"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-fa5e5f82",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        20
+      ],
+      "section": "inventory",
+      "kind": "technologies",
+      "label": "Technologies",
+      "entry": "pi-inv-e5d75c048",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Python, Click",
+      "items": [
+        "Python",
+        "Click"
+      ],
+      "tokens": [
+        "click",
+        "python"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-877fecc8",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        22
+      ],
+      "section": "inventory",
+      "kind": "core_fact",
+      "label": "Core facts",
+      "entry": "pi-inv-e5d75c048",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Built a CLI used by 40 engineers to scaffold services.",
+      "items": [],
+      "tokens": [
+        "a",
+        "built",
+        "by",
+        "cli",
+        "engineers",
+        "scaffold",
+        "services",
+        "to",
+        "used"
+      ],
+      "numbers": [
+        40.0
+      ]
+    },
+    {
+      "id": "pi-inv-c9999397",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        28
+      ],
+      "section": "inventory",
+      "kind": "project",
+      "label": null,
+      "entry": "pi-inv-ebeffbe73",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Reporting Warehouse",
+      "items": [],
+      "tokens": [
+        "reporting",
+        "warehouse"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-0f649c7e",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        29
+      ],
+      "section": "inventory",
+      "kind": "technologies",
+      "label": "Technologies",
+      "entry": "pi-inv-ebeffbe73",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Snowflake, dbt",
+      "items": [
+        "Snowflake",
+        "dbt"
+      ],
+      "tokens": [
+        "dbt",
+        "snowflake"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-a0a26d46",
+      "source": "project_inventory.synthetic.md",
+      "lines": [
+        31
+      ],
+      "section": "inventory",
+      "kind": "core_fact",
+      "label": "Core facts",
+      "entry": "pi-inv-ebeffbe73",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Migrated 60 reports from spreadsheets to dbt models.",
+      "items": [],
+      "tokens": [
+        "dbt",
+        "from",
+        "migrated",
+        "models",
+        "reports",
+        "spreadsheets",
+        "to"
+      ],
+      "numbers": [
+        60.0
+      ]
+    }
+  ]
+}

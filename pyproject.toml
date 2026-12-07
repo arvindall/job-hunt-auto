@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "job-hunt-toolkit"
 version = "0.1.0"
 description = "Public-safe, local-first job-search automation examples."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = []
 
 # Lower bounds are the versions this code was tested with.

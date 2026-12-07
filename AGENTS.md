@@ -1,4 +1,4 @@
-<!-- AGENTS.md v1.3 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
+<!-- AGENTS.md v1.4 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
 # AGENTS.md: job-hunt
 
 Project rules for coding agents. Read this first. Keep it short and update it when the project changes.
@@ -10,8 +10,8 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 
 ## Layout
 - `resume-tailoring/`: tracked: `tailor_resume.py` (Anthropic API), `instructions.md` (operating rules), `CLAUDE.md`, `examples/` (placeholder templates). Local only and git-ignored: `master_resume.md` (canonical facts), `project_inventory.md`, `sample_tailored_resume_apple_backend.md` (style only), `current_job.md` (active job), `archive/`, `outputs/`.
-- `job_hunt_llm/`: shared LLM toolkit (model tiers with escalation and fallback, JSON contracts and validators, input guards, content-hash cache, cost ledger, price table). `scripts/`: `check_public_data.py` (scrubber), `smoke_llm.py` and `eval_job_records.py`. `tests/`: `unittest` suite. `.githooks/pre-commit`: runs the scrubber. `.env.example` and `pyproject.toml` (optional extras `llm` and `retrieval`).
-- `tailoring/`: deterministic job-search logic with no LLM SDK imports (`text_match.py`, `job_record.py`, `job_record_eval.py`). `tests/fixtures/jobs/`: synthetic postings with labels in `expected.json`.
+- `job_hunt_llm/`: shared LLM toolkit (model tiers with escalation and fallback, JSON contracts and validators, input guards, content-hash cache, cost ledger, price table). `scripts/`: `check_public_data.py` (scrubber), `smoke_llm.py`, `eval_job_records.py` and `build_fact_inventory.py`. `tests/`: `unittest` suite. `.githooks/pre-commit`: runs the scrubber. `.env.example` and `pyproject.toml` (optional extras `llm` and `retrieval`).
+- `tailoring/`: deterministic job-search logic with no LLM SDK imports (`text_match.py`, `tokens.py`, `job_record.py`, `job_record_eval.py`, `facts.py`, `profile.py`). `tests/fixtures/jobs/` and `tests/fixtures/resume/`: synthetic postings, resume and inventory. Real derived data lives only in git-ignored `resume-tailoring/private/` (`facts.json`, `facts_review.md`, `profile.toml`); tracked templates are in `resume-tailoring/examples/`.
 - `workflows/`: n8n workflow JSON (job finder and scorer, interview logging, category fetcher). Tracked in part.
 - `webhooks/`, `leetcode-emailer/`, `solution-reviewer/`, `interview-auto/`: n8n workflows for the LeetCode loop and interview prep. Currently untracked.
 - `n8n-data/`: docker-compose and `.env` for n8n. Local only, git-ignored, never commit.
@@ -22,9 +22,10 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 ## Commands
 - Resume tailoring: `cd resume-tailoring && source .venv/bin/activate && python3 tailor_resume.py [job_file.md]`. Setup: `python3 -m venv .venv && pip install anthropic python-dotenv`; the optional extras (`llm`, `retrieval`) are declared in `pyproject.toml`.
 - Tests: `python3 -m unittest discover -s tests` (standard library, fake providers, no network or keys).
-- Public-data and secret scan: `python3 scripts/check_public_data.py --repo-root .`. The pre-commit hook runs it; enable it with `git config core.hooksPath .githooks`.
+- Public-data and secret scan: `python3 scripts/check_public_data.py --repo-root .`. It scans tracked files only, so `git add` new files first. The pre-commit hook runs it; enable it with `git config core.hooksPath .githooks`.
 - Toolkit check: `python3 scripts/smoke_llm.py --tier all` is a dry run. `--live --fresh` makes real calls and spends money, so it needs the owner's approval and a `CRITICAL:` note.
 - Job-record evaluation: `python3 scripts/eval_job_records.py` is a dry run that prints the worst-case cost. `--live` calls the cheap tier on every fixture and spends money, so it needs the owner's approval first. Its pass thresholds are fixed in `tailoring/job_record_eval.py`; never loosen one to pass.
+- Fact inventory: `python3 scripts/build_fact_inventory.py` builds `resume-tailoring/private/facts.json` and `facts_review.md` from the two source files and refuses to write anywhere git does not ignore. `--check` says whether the facts are current; rebuild after editing a source. It prints counts and line numbers, never fact text.
 - n8n: `cd n8n-data && docker compose up -d`, UI at http://localhost:5678.
 - Validate a workflow file: `python3 -m json.tool <file> > /dev/null`.
 
@@ -41,6 +42,7 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Never invent projects, technologies, metrics, team size, scope, ownership, work authorization or dates. Do not add skills that are absent from the source files.
 - If a job requirement has no supporting evidence, list it as a gap. If the fit is weak, say so.
 - Reorder, condense and emphasize existing evidence. Keep employers and dates unchanged.
+- Facts are cited by id from `resume-tailoring/private/facts.json`. The inventory's "Use when JD asks for" lists are matching hints, never evidence; the parser keeps them out of the facts. Unknown sections and labels are skipped and reported, not guessed.
 - Details: `resume-tailoring/instructions.md` and `resume-tailoring/CLAUDE.md`.
 
 ## Conventions for new or changed LLM code (use `job_hunt_llm/`; local cleaning and an evaluation harness exist for job records in `tailoring/`; retrieval and fact checks are not built yet)
@@ -82,6 +84,9 @@ Add a line here after any correction from the owner: the rule, then the reason, 
 - Inspect remotes with credentials masked: `git remote get-url origin | sed -E 's#(https://)[^@/]+@#\1<hidden>@#'`. Reason: a plain `git remote -v` printed a token embedded in a URL.
 - Do not assume SSH works. Run a read-only `git ls-remote origin` before changing a remote. Reason: SSH auth failed here while HTTPS through `gh` worked, so switching to SSH would have broken pushes.
 - Diagnose auth failures without printing keys: compare `.env` and process-environment values with booleans, and probe validity with a free call such as `models.list`. Reason: a stale exported `ANTHROPIC_API_KEY` outranked the valid `.env` key, and the only symptom was a 401.
+- Test attack variants, not just the plain one. Reason: the first delimiter-escape defence handled only the plain closing tag; spaced, entity-encoded, zero-width and missing-bracket spellings all got through until each was tried.
+- Bound regex quantifiers on any pattern that runs over raw text. Reason: unbounded email and tag patterns took 14 s on 100,000 characters, and cleaning runs before the length guard.
+- Run the public-data scan after `git add`, not before. Reason: it reads tracked files only, so a scan run while new files were untracked passed and the real commit then failed it.
 
 ## Git
 - Commit messages: short imperative summary, then a blank line and `Co-Authored-By: Warp <agent@warp.dev>`.

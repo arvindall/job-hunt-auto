@@ -1,0 +1,37 @@
+"""Base tokenizer and number derivation for source facts.
+
+Tokens and numbers are always derived from text by these functions, never typed by hand. Step
+2.4 extends this with slash expansion, an alias table and a policy for English words that are
+also technology names; until then "c/c++" stays one token. A stored facts file records the
+derivation version, so changing the rules makes old files fail loudly instead of drifting.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .text_match import numbers_in_text
+
+# Bump when tokenize() or derive_numbers() change, so stored derived fields are regenerated.
+TOKEN_DERIVATION = "tokens-v1"
+
+# A token is a run of letters and digits that may carry + and # (C++, C#), may be joined by
+# . / _ ' - (Node.js, CI/CD, front-end), or may start with a dot (.NET).
+_TOKEN = re.compile(
+    r"[a-z0-9][a-z0-9+#]*(?:[./_'\u2019-][a-z0-9+#]+)*|\.[a-z][a-z0-9+#]*"
+)
+
+
+def tokenize(text: str) -> tuple[str, ...]:
+    """Sorted unique tokens that contain at least one letter, casefolded.
+
+    Pure numbers and measurements ("99.9", "5+") are excluded here; numbers are derived
+    separately by derive_numbers().
+    """
+    found = {token for token in _TOKEN.findall(text.casefold()) if any(c.isalpha() for c in token)}
+    return tuple(sorted(found))
+
+
+def derive_numbers(text: str) -> tuple[float, ...]:
+    """Sorted unique numbers stated in the text ("10K" and "10,000" both give 10000.0)."""
+    return tuple(sorted(numbers_in_text(text)))
