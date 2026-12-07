@@ -50,3 +50,14 @@ venv/
 build/
 dist/
 *.egg-info/
+
+# Credential and key material: never commit (OAuth tokens, service accounts, keys)
+token.json
+credentials*.json
+client_secret*.json
+*service-account*.json
+*service_account*.json
+*.pem
+*.key
+*.p12
+id_rsa*
