@@ -518,6 +518,26 @@ class FlowTests(ToolkitCase):
         details = {json.loads(line)["detail"] for line in ledger.splitlines()}
         self.assertEqual(details, {"semantic: number_not_in_cited_facts"})
 
+    def test_one_tier_alone_is_measured_without_the_other_rescuing_it(self):
+        toolkit = self.build({"std-model": [json.dumps(bad())] * 2, "strong-model": [json.dumps(good())]})
+        with self.assertRaises(T.TailoringFailed) as caught:
+            T.tailor_resume(toolkit, STORE, PROFILE, job(), CONTEXT, tiers=(ModelTier.STANDARD,))
+        self.assertEqual(self.provider.calls, ["std-model", "std-model"])  # strong was never asked
+        self.assertEqual([f.tier for f in caught.exception.failures], ["standard"])
+
+    def test_the_strong_tier_can_be_run_alone_and_is_not_marked_escalated(self):
+        result = self.run_tailor({"strong-model": [json.dumps(good())]}, tiers=(ModelTier.STRONG,))
+        self.assertEqual(self.provider.calls, ["strong-model"])
+        self.assertEqual((result.tier, result.escalated, result.earlier_codes), (ModelTier.STRONG, False, ()))
+
+    def test_a_bad_tier_selection_is_refused_before_any_call(self):
+        for tiers in ((), (ModelTier.CHEAP,), (ModelTier.STANDARD, ModelTier.STANDARD), (ModelTier.STANDARD, ModelTier.CHEAP)):
+            with self.subTest(tiers=tiers):
+                toolkit = self.build({"std-model": []})
+                with self.assertRaises(ValueError):
+                    T.tailor_resume(toolkit, STORE, PROFILE, job(), CONTEXT, tiers=tiers)
+                self.assertEqual(self.provider.calls, [])
+
     def test_a_provider_failure_is_not_retried_on_the_other_tier(self):
         toolkit = self.build({"std-model": [ProviderError("boom", retryable=False)], "strong-model": [json.dumps(good())]})
         with self.assertRaises(ProviderError):
@@ -664,9 +684,21 @@ class CostTests(unittest.TestCase):
         tiers = dict(self.settings().tiers)
         tiers[ModelTier.STANDARD] = ModelConfig(FAKE, "std-model", max_tokens=300)
         tiny = ToolkitSettings(tiers, Path("/unused/c"), Path("/unused/l"))
-        estimate = T.estimate_cost(tiny, self.prices, prefix_characters=30_000, job_prompt_characters=2_000)
+        estimate = T.estimate_cost(tiny, self.prices, prefix_characters=30_000, job_prompt_characters=2_000, tiers=(ModelTier.STANDARD,))
         self.assertLess(estimate.expected_cold_usd, estimate.worst_case_usd)
         self.assertLess(estimate.expected_warm_usd, estimate.expected_cold_usd)
+
+    def test_one_tier_costs_only_its_own_attempts(self):
+        both = T.estimate_cost(self.settings(), self.prices, prefix_characters=30_000, job_prompt_characters=2_000)
+        standard = T.estimate_cost(
+            self.settings(), self.prices, prefix_characters=30_000, job_prompt_characters=2_000, tiers=(ModelTier.STANDARD,)
+        )
+        strong = T.estimate_cost(
+            self.settings(), self.prices, prefix_characters=30_000, job_prompt_characters=2_000, tiers=(ModelTier.STRONG,)
+        )
+        self.assertAlmostEqual(standard.worst_case_usd + strong.worst_case_usd, both.worst_case_usd, places=9)
+        self.assertEqual((standard.max_calls, strong.max_calls), (2, 2))
+        self.assertGreater(strong.expected_cold_usd, standard.expected_cold_usd)  # the expectation follows the first tier
 
     def test_a_model_without_a_price_gives_no_estimate(self):
         self.assertIsNone(T.estimate_cost(self.settings(), PriceTable({}), prefix_characters=1, job_prompt_characters=1))

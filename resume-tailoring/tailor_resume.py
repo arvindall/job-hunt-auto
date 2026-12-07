@@ -136,6 +136,9 @@ def run(
     parser.add_argument("--save-record", action="store_true", help="Also save the extracted job record in outputs/.")
     parser.add_argument("--print", dest="show", action="store_true", help="Print the Markdown resume as well.")
     parser.add_argument("--write-prompt", action="store_true", help="Save the exact prompt to a private file in outputs/.")
+    parser.add_argument("--tier", choices=("standard", "strong"), default="standard", help="First tier to try (default standard, then strong if needed). strong runs the strong tier only.")
+    parser.add_argument("--no-escalate", action="store_true", help="With --tier standard: do not fall back to the strong tier.")
+    parser.add_argument("--effort", choices=("low", "medium", "high"), help="Reasoning effort for the tier(s) that run (default: LLM_<TIER>_EFFORT or medium).")
     parser.add_argument("--facts", type=Path, default=base / "private" / "facts.json")
     parser.add_argument("--profile", type=Path, default=base / "private" / "profile.toml")
     parser.add_argument("--master-resume", type=Path, default=base / "master_resume.md")
@@ -148,6 +151,14 @@ def run(
     country = args.country.upper() if args.country else None
     if country is not None and not re.fullmatch(r"[A-Z]{2}", country):
         parser.error("--country must be a two-letter code such as CA")
+    if args.tier == "strong":
+        tailor_tiers = (ModelTier.STRONG,)
+    elif args.no_escalate:
+        tailor_tiers = (ModelTier.STANDARD,)
+    else:
+        tailor_tiers = (ModelTier.STANDARD, ModelTier.STRONG)
+    if args.effort:  # effort is a per-tier setting; changing it changes the prompt-cache key, so it is explicit
+        environ = {**environ, **{f"LLM_{tier.name}_EFFORT": args.effort for tier in tailor_tiers}}
 
     # --- Everything that can be checked without a model ------------------------------------------
     try:
@@ -177,7 +188,7 @@ def run(
     try:
         settings = ToolkitSettings.from_env(environ, project_root)
         prices = PriceTable.from_file()
-        tiers = [ModelTier.STANDARD, ModelTier.STRONG]
+        tiers = list(tailor_tiers)
         posting_text = None
         record: JobRecord | None = None
         low_confidence = False
@@ -204,6 +215,7 @@ def run(
         f"{', '.join(sorted(store.sources))}. Profile countries: {', '.join(sorted(profile.authorization))}."
     )
     print(f"Prefix (cached): {len(prefix):,} characters, sha256 {prefix_sha256(prefix)[:16]}.")
+    print("Tailoring tiers: " + " then ".join(tier.value for tier in tailor_tiers) + (" (no escalation)" if len(tailor_tiers) == 1 else "") + ".")
 
     fit = None
     if record is not None:
@@ -215,7 +227,9 @@ def run(
     prompt_characters = (
         len(build_user_prompt(record.to_dict(), fit)) if record is not None and fit is not None else DEFAULT_PROMPT_CHARACTERS
     )
-    tailoring_cost = T.estimate_cost(settings, prices, prefix_characters=len(prefix), job_prompt_characters=prompt_characters)
+    tailoring_cost = T.estimate_cost(
+        settings, prices, prefix_characters=len(prefix), job_prompt_characters=prompt_characters, tiers=tailor_tiers
+    )
     extraction_cost = (
         None if posting_text is None
         else T.estimate_extraction_cost(settings, prices, posting_characters=len(posting_text) or DEFAULT_POSTING_CHARACTERS)
@@ -292,7 +306,7 @@ def run(
         master_text = args.master_resume.read_text(encoding="utf-8")
         result = T.tailor_resume(
             toolkit, store, profile, record, context,
-            header_lines=resume_header(master_text), force=args.force,
+            header_lines=resume_header(master_text), force=args.force, tiers=tailor_tiers,
         )
     except T.TailoringSkipped as skipped:
         print(f"Skipped, no tailoring call was made: {skipped.reason}. Use --force to tailor anyway.")

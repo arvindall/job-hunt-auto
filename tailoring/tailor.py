@@ -249,8 +249,16 @@ def tailor_resume(
     header_lines: Sequence[str] = (),
     force: bool = False,
     principal: str = "local",
+    tiers: Sequence[ModelTier] = TIERS,
 ) -> TailoredResume:
-    """Tailor for one job. `source` is a FactStore (or anything with facts, entries, sources)."""
+    """Tailor for one job. `source` is a FactStore (or anything with facts, entries, sources).
+
+    `tiers` is the order to try: the default is STANDARD then STRONG. Pass one tier to measure a
+    configuration alone, so a stronger tier cannot quietly rescue a weaker one.
+    """
+    tiers = tuple(tiers)
+    if not tiers or any(tier not in TIERS for tier in tiers) or len(set(tiers)) != len(tiers):
+        raise ValueError("tiers must be a non-empty selection of STANDARD and STRONG, each at most once")
     fields = _fields(job)
     fit = resume_fit(job, source.facts, profile, context)
     reason = gate(fit)
@@ -268,7 +276,7 @@ def tailor_resume(
 
     failures: list[TierFailure] = []
     earlier: list[str] = []
-    for tier in TIERS:
+    for tier in tiers:
         recorder = _Recorder(validator)
         try:
             result = toolkit.extract(
@@ -348,19 +356,20 @@ def estimate_cost(
     *,
     prefix_characters: int,
     job_prompt_characters: int,
+    tiers: Sequence[ModelTier] = TIERS,
 ) -> TailoringCost | None:
     """Upper bound for tailoring one job, or None when a configured model has no price.
 
-    Worst case: every attempt on every model of both tiers pays the prefix at the dearer of the
-    normal input and cache-write rates, plus feedback, and emits max_tokens. Expected: one STANDARD
-    attempt that emits EXPECTED_TAILORING_OUTPUT_TOKENS.
+    Worst case: every attempt on every model of the given tiers pays the prefix at the dearer of
+    the normal input and cache-write rates, plus feedback, and emits max_tokens. Expected: one
+    attempt on the first tier that emits EXPECTED_TAILORING_OUTPUT_TOKENS.
     """
     cached = _tokens(len(grounded_system_prompt(TASK)) + prefix_characters)
     fresh = _tokens(len(TAILORED_CONTRACT.prompt_rules()) + job_prompt_characters)
     feedback = _tokens(FEEDBACK_CHARACTERS)
     worst = 0.0
     calls = 0
-    for tier in TIERS:
+    for tier in tiers:
         for config, attempts in _legs(settings, tier):
             price = prices.lookup(config.provider, config.model)
             if price is None:
@@ -371,7 +380,7 @@ def estimate_cost(
             )
             calls += attempts
 
-    primary = settings.model_for(ModelTier.STANDARD)
+    primary = settings.model_for(tiers[0])
     price = prices.lookup(primary.provider, primary.model)
     assert price is not None  # the loop above returned None otherwise
     output = min(EXPECTED_TAILORING_OUTPUT_TOKENS, primary.max_tokens) * price.output  # never above the ceiling

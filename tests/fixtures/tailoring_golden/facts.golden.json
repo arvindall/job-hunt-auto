@@ -1,0 +1,935 @@
+{
+  "schema": "facts-v1",
+  "derivation": "tokens-v2",
+  "sources": {
+    "master_resume.golden.md": {
+      "sha256": "851bace7a822fb62af038d9322deeb37f1ee965d56965e1be5ee4ce01496d8c0",
+      "lines": 36
+    },
+    "project_inventory.golden.md": {
+      "sha256": "ee656b89da736a5391dd115aaed985e77f5eeb4899a8cbafc42e8ce724066e70",
+      "lines": 16
+    }
+  },
+  "entries": [
+    {
+      "id": "mr-exp-ecf506893",
+      "source": "master_resume.golden.md",
+      "section": "experience",
+      "group": null,
+      "name": "Northstar Cloud — Senior Backend Engineer",
+      "employer": "Northstar Cloud",
+      "role": "Senior Backend Engineer",
+      "start": "2020-02",
+      "end": "present",
+      "dates_raw": "Feb 2020 - Present",
+      "meta": [
+        "Sampleville, SV"
+      ],
+      "line": 15,
+      "use_when": []
+    },
+    {
+      "id": "mr-exp-e4ad00a7d",
+      "source": "master_resume.golden.md",
+      "section": "experience",
+      "group": null,
+      "name": "Cedar Analytics — Software Engineer",
+      "employer": "Cedar Analytics",
+      "role": "Software Engineer",
+      "start": "2015-06",
+      "end": "2020-01",
+      "dates_raw": "Jun 2015 - Jan 2020",
+      "meta": [
+        "Sampleton, SV"
+      ],
+      "line": 23,
+      "use_when": []
+    },
+    {
+      "id": "mr-prj-e46973b47",
+      "source": "master_resume.golden.md",
+      "section": "projects",
+      "group": null,
+      "name": "Capstone Task Queue — Distributed Job Scheduler",
+      "employer": null,
+      "role": null,
+      "start": "2015-05",
+      "end": null,
+      "dates_raw": "May 2015",
+      "meta": [
+        "Example State University"
+      ],
+      "line": 30,
+      "use_when": []
+    },
+    {
+      "id": "mr-edu-e7cce466f",
+      "source": "master_resume.golden.md",
+      "section": "education",
+      "group": null,
+      "name": "Example State University",
+      "employer": null,
+      "role": null,
+      "start": "2011-09",
+      "end": "2015-05",
+      "dates_raw": "Sep 2011 - May 2015",
+      "meta": [
+        "B.S., Computer Science",
+        "Sampleville, SV"
+      ],
+      "line": 35,
+      "use_when": []
+    },
+    {
+      "id": "pi-inv-e38bbf74c",
+      "source": "project_inventory.golden.md",
+      "section": "inventory",
+      "group": "AI and Data",
+      "name": "Local RAG Job Tailor",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "dates_raw": null,
+      "meta": [],
+      "line": 4,
+      "use_when": [
+        "RAG",
+        "vector databases",
+        "LLM cost control"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "id": "mr-sum-ab01222e",
+      "source": "master_resume.golden.md",
+      "lines": [
+        6
+      ],
+      "section": "summary",
+      "kind": "summary",
+      "label": null,
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Backend and platform engineer with 10+ years of experience building Go and Python services on Kubernetes and AWS, from low-latency APIs and batch platforms to data ingestion and local retrieval pipelines, with a focus on reliability and measurable performance gains.",
+      "items": [],
+      "tokens": [
+        "a",
+        "and",
+        "apis",
+        "aws",
+        "backend",
+        "batch",
+        "building",
+        "data",
+        "engineer",
+        "experience",
+        "focus",
+        "from",
+        "gains",
+        "go",
+        "ingestion",
+        "kubernetes",
+        "local",
+        "low-latency",
+        "measurable",
+        "of",
+        "on",
+        "performance",
+        "pipelines",
+        "platform",
+        "platforms",
+        "python",
+        "reliability",
+        "retrieval",
+        "services",
+        "to",
+        "with",
+        "years"
+      ],
+      "numbers": [
+        10.0
+      ]
+    },
+    {
+      "id": "mr-ski-bc8a7c57",
+      "source": "master_resume.golden.md",
+      "lines": [
+        9
+      ],
+      "section": "skills",
+      "kind": "skills",
+      "label": "Languages",
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Go, Python, SQL, C#",
+      "items": [
+        "Go",
+        "Python",
+        "SQL",
+        "C#"
+      ],
+      "tokens": [
+        "c#",
+        "go",
+        "python",
+        "sql"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-ski-bc447205",
+      "source": "master_resume.golden.md",
+      "lines": [
+        10
+      ],
+      "section": "skills",
+      "kind": "skills",
+      "label": "Backend / Frameworks",
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "FastAPI, .NET",
+      "items": [
+        "FastAPI",
+        ".NET"
+      ],
+      "tokens": [
+        ".net",
+        "fastapi"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-ski-9c38a832",
+      "source": "master_resume.golden.md",
+      "lines": [
+        11
+      ],
+      "section": "skills",
+      "kind": "skills",
+      "label": "Data / Storage",
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "PostgreSQL, Redis, Snowflake, ChromaDB",
+      "items": [
+        "PostgreSQL",
+        "Redis",
+        "Snowflake",
+        "ChromaDB"
+      ],
+      "tokens": [
+        "chromadb",
+        "postgresql",
+        "redis",
+        "snowflake"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-ski-75be5e9f",
+      "source": "master_resume.golden.md",
+      "lines": [
+        12
+      ],
+      "section": "skills",
+      "kind": "skills",
+      "label": "Platforms / Infra",
+      "entry": null,
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "AWS, Kubernetes, Docker, Terraform, CI/CD",
+      "items": [
+        "AWS",
+        "Kubernetes",
+        "Docker",
+        "Terraform",
+        "CI/CD"
+      ],
+      "tokens": [
+        "aws",
+        "ci/cd",
+        "docker",
+        "kubernetes",
+        "terraform"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-exp-f6ce843f",
+      "source": "master_resume.golden.md",
+      "lines": [
+        15,
+        16
+      ],
+      "section": "experience",
+      "kind": "employment",
+      "label": null,
+      "entry": "mr-exp-ecf506893",
+      "employer": "Northstar Cloud",
+      "role": "Senior Backend Engineer",
+      "start": "2020-02",
+      "end": "present",
+      "text": "Northstar Cloud — Senior Backend Engineer\nSampleville, SV | Feb 2020 - Present",
+      "items": [],
+      "tokens": [
+        "backend",
+        "cloud",
+        "engineer",
+        "feb",
+        "northstar",
+        "present",
+        "sampleville",
+        "senior",
+        "sv"
+      ],
+      "numbers": [
+        2020.0
+      ]
+    },
+    {
+      "id": "mr-exp-fae89f7c",
+      "source": "master_resume.golden.md",
+      "lines": [
+        17
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-ecf506893",
+      "employer": "Northstar Cloud",
+      "role": "Senior Backend Engineer",
+      "start": "2020-02",
+      "end": "present",
+      "text": "Cut p99 API latency by 42% across 18 microservices by tuning Go request handlers and PostgreSQL queries.",
+      "items": [],
+      "tokens": [
+        "across",
+        "and",
+        "api",
+        "by",
+        "cut",
+        "go",
+        "handlers",
+        "latency",
+        "microservices",
+        "p99",
+        "postgresql",
+        "queries",
+        "request",
+        "tuning"
+      ],
+      "numbers": [
+        18.0,
+        42.0
+      ]
+    },
+    {
+      "id": "mr-exp-ff1339de",
+      "source": "master_resume.golden.md",
+      "lines": [
+        18
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-ecf506893",
+      "employer": "Northstar Cloud",
+      "role": "Senior Backend Engineer",
+      "start": "2020-02",
+      "end": "present",
+      "text": "Moved 120,000 daily batch jobs onto Kubernetes on AWS while holding 99.95% uptime through the migration.",
+      "items": [],
+      "tokens": [
+        "aws",
+        "batch",
+        "daily",
+        "holding",
+        "jobs",
+        "kubernetes",
+        "migration",
+        "moved",
+        "on",
+        "onto",
+        "the",
+        "through",
+        "uptime",
+        "while"
+      ],
+      "numbers": [
+        99.95,
+        120000.0
+      ]
+    },
+    {
+      "id": "mr-exp-cd255dd4",
+      "source": "master_resume.golden.md",
+      "lines": [
+        19
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-ecf506893",
+      "employer": "Northstar Cloud",
+      "role": "Senior Backend Engineer",
+      "start": "2020-02",
+      "end": "present",
+      "text": "Added Redis caching in front of PostgreSQL so peak-hour read traffic no longer reached the database directly.",
+      "items": [],
+      "tokens": [
+        "added",
+        "caching",
+        "database",
+        "directly",
+        "front",
+        "in",
+        "longer",
+        "no",
+        "of",
+        "peak-hour",
+        "postgresql",
+        "reached",
+        "read",
+        "redis",
+        "so",
+        "the",
+        "traffic"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-exp-e7be7a6f",
+      "source": "master_resume.golden.md",
+      "lines": [
+        20
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-ecf506893",
+      "employer": "Northstar Cloud",
+      "role": "Senior Backend Engineer",
+      "start": "2020-02",
+      "end": "present",
+      "text": "Provisioned AWS infrastructure with Terraform and shipped Docker images through automated CI/CD pipelines.",
+      "items": [],
+      "tokens": [
+        "and",
+        "automated",
+        "aws",
+        "ci/cd",
+        "docker",
+        "images",
+        "infrastructure",
+        "pipelines",
+        "provisioned",
+        "shipped",
+        "terraform",
+        "through",
+        "with"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-exp-7de5d418",
+      "source": "master_resume.golden.md",
+      "lines": [
+        21
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-ecf506893",
+      "employer": "Northstar Cloud",
+      "role": "Senior Backend Engineer",
+      "start": "2020-02",
+      "end": "present",
+      "text": "Led the on-call rotation and wrote runbooks so engineers could react to incidents faster.",
+      "items": [],
+      "tokens": [
+        "and",
+        "could",
+        "engineers",
+        "faster",
+        "incidents",
+        "led",
+        "on-call",
+        "react",
+        "rotation",
+        "runbooks",
+        "so",
+        "the",
+        "to",
+        "wrote"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-exp-16fa2996",
+      "source": "master_resume.golden.md",
+      "lines": [
+        23,
+        24
+      ],
+      "section": "experience",
+      "kind": "employment",
+      "label": null,
+      "entry": "mr-exp-e4ad00a7d",
+      "employer": "Cedar Analytics",
+      "role": "Software Engineer",
+      "start": "2015-06",
+      "end": "2020-01",
+      "text": "Cedar Analytics — Software Engineer\nSampleton, SV | Jun 2015 - Jan 2020",
+      "items": [],
+      "tokens": [
+        "analytics",
+        "cedar",
+        "engineer",
+        "jan",
+        "jun",
+        "sampleton",
+        "software",
+        "sv"
+      ],
+      "numbers": [
+        2015.0,
+        2020.0
+      ]
+    },
+    {
+      "id": "mr-exp-225c1bd1",
+      "source": "master_resume.golden.md",
+      "lines": [
+        25
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-e4ad00a7d",
+      "employer": "Cedar Analytics",
+      "role": "Software Engineer",
+      "start": "2015-06",
+      "end": "2020-01",
+      "text": "Built Python and FastAPI ingestion services that loaded 4.5M events per day into Snowflake.",
+      "items": [],
+      "tokens": [
+        "4.5m",
+        "and",
+        "built",
+        "day",
+        "events",
+        "fastapi",
+        "ingestion",
+        "into",
+        "loaded",
+        "per",
+        "python",
+        "services",
+        "snowflake",
+        "that"
+      ],
+      "numbers": [
+        4500000.0
+      ]
+    },
+    {
+      "id": "mr-exp-99f7a0f6",
+      "source": "master_resume.golden.md",
+      "lines": [
+        26
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-e4ad00a7d",
+      "employer": "Cedar Analytics",
+      "role": "Software Engineer",
+      "start": "2015-06",
+      "end": "2020-01",
+      "text": "Wrote SQL transformations and PostgreSQL schemas behind the reporting dashboards that finance teams relied on.",
+      "items": [],
+      "tokens": [
+        "and",
+        "behind",
+        "dashboards",
+        "finance",
+        "on",
+        "postgresql",
+        "relied",
+        "reporting",
+        "schemas",
+        "sql",
+        "teams",
+        "that",
+        "the",
+        "transformations",
+        "wrote"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-exp-193364bc",
+      "source": "master_resume.golden.md",
+      "lines": [
+        27
+      ],
+      "section": "experience",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-exp-e4ad00a7d",
+      "employer": "Cedar Analytics",
+      "role": "Software Engineer",
+      "start": "2015-06",
+      "end": "2020-01",
+      "text": "Automated deployments with Docker and CI/CD pipelines, which shortened release cycles for the whole team.",
+      "items": [],
+      "tokens": [
+        "and",
+        "automated",
+        "ci/cd",
+        "cycles",
+        "deployments",
+        "docker",
+        "for",
+        "pipelines",
+        "release",
+        "shortened",
+        "team",
+        "the",
+        "which",
+        "whole",
+        "with"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-prj-78649bbb",
+      "source": "master_resume.golden.md",
+      "lines": [
+        30,
+        31
+      ],
+      "section": "projects",
+      "kind": "project",
+      "label": null,
+      "entry": "mr-prj-e46973b47",
+      "employer": null,
+      "role": null,
+      "start": "2015-05",
+      "end": null,
+      "text": "Capstone Task Queue — Distributed Job Scheduler\nExample State University | May 2015",
+      "items": [],
+      "tokens": [
+        "capstone",
+        "distributed",
+        "example",
+        "job",
+        "may",
+        "queue",
+        "scheduler",
+        "state",
+        "task",
+        "university"
+      ],
+      "numbers": [
+        2015.0
+      ]
+    },
+    {
+      "id": "mr-prj-a482bc7e",
+      "source": "master_resume.golden.md",
+      "lines": [
+        32
+      ],
+      "section": "projects",
+      "kind": "bullet",
+      "label": null,
+      "entry": "mr-prj-e46973b47",
+      "employer": null,
+      "role": null,
+      "start": "2015-05",
+      "end": null,
+      "text": "Implemented a Redis-backed task queue in Go with three worker nodes and automatic retry of failed jobs.",
+      "items": [],
+      "tokens": [
+        "a",
+        "and",
+        "automatic",
+        "failed",
+        "go",
+        "implemented",
+        "in",
+        "jobs",
+        "nodes",
+        "of",
+        "queue",
+        "redis-backed",
+        "retry",
+        "task",
+        "three",
+        "with",
+        "worker"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "mr-edu-b023a2a4",
+      "source": "master_resume.golden.md",
+      "lines": [
+        35,
+        36
+      ],
+      "section": "education",
+      "kind": "education",
+      "label": null,
+      "entry": "mr-edu-e7cce466f",
+      "employer": null,
+      "role": null,
+      "start": "2011-09",
+      "end": "2015-05",
+      "text": "Example State University\nB.S., Computer Science | Sampleville, SV | Sep 2011 - May 2015",
+      "items": [],
+      "tokens": [
+        "b.s",
+        "computer",
+        "example",
+        "may",
+        "sampleville",
+        "science",
+        "sep",
+        "state",
+        "sv",
+        "university"
+      ],
+      "numbers": [
+        2011.0,
+        2015.0
+      ]
+    },
+    {
+      "id": "pi-inv-f091f52b",
+      "source": "project_inventory.golden.md",
+      "lines": [
+        4
+      ],
+      "section": "inventory",
+      "kind": "project",
+      "label": null,
+      "entry": "pi-inv-e38bbf74c",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Local RAG Job Tailor",
+      "items": [],
+      "tokens": [
+        "job",
+        "local",
+        "rag",
+        "tailor"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-e91dfd1e",
+      "source": "project_inventory.golden.md",
+      "lines": [
+        5
+      ],
+      "section": "inventory",
+      "kind": "domain",
+      "label": "Domain",
+      "entry": "pi-inv-e38bbf74c",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Local retrieval-augmented generation tooling",
+      "items": [],
+      "tokens": [
+        "generation",
+        "local",
+        "retrieval-augmented",
+        "tooling"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-8fbf5a11",
+      "source": "project_inventory.golden.md",
+      "lines": [
+        6
+      ],
+      "section": "inventory",
+      "kind": "role_shape",
+      "label": "Role shape",
+      "entry": "pi-inv-e38bbf74c",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Solo engineer who owned design and delivery",
+      "items": [],
+      "tokens": [
+        "and",
+        "delivery",
+        "design",
+        "engineer",
+        "owned",
+        "solo",
+        "who"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-9d2a2b00",
+      "source": "project_inventory.golden.md",
+      "lines": [
+        7
+      ],
+      "section": "inventory",
+      "kind": "technologies",
+      "label": "Technologies",
+      "entry": "pi-inv-e38bbf74c",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Python, ChromaDB, FastAPI, BAAI/bge-small-en-v1.5, SQL",
+      "items": [
+        "Python",
+        "ChromaDB",
+        "FastAPI",
+        "BAAI/bge-small-en-v1.5",
+        "SQL"
+      ],
+      "tokens": [
+        "baai/bge-small-en-v1.5",
+        "chromadb",
+        "fastapi",
+        "python",
+        "sql"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-5ea57bfa",
+      "source": "project_inventory.golden.md",
+      "lines": [
+        9
+      ],
+      "section": "inventory",
+      "kind": "core_fact",
+      "label": "Core facts",
+      "entry": "pi-inv-e38bbf74c",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Built a local retrieval pipeline that indexes job and project notes with ChromaDB and BAAI/bge-small-en-v1.5 embeddings.",
+      "items": [],
+      "tokens": [
+        "a",
+        "and",
+        "baai/bge-small-en-v1.5",
+        "built",
+        "chromadb",
+        "embeddings",
+        "indexes",
+        "job",
+        "local",
+        "notes",
+        "pipeline",
+        "project",
+        "retrieval",
+        "that",
+        "with"
+      ],
+      "numbers": []
+    },
+    {
+      "id": "pi-inv-6e5edfa0",
+      "source": "project_inventory.golden.md",
+      "lines": [
+        10
+      ],
+      "section": "inventory",
+      "kind": "core_fact",
+      "label": "Core facts",
+      "entry": "pi-inv-e38bbf74c",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Filtered 2,500 records locally before any model call, which cut model cost by 78%.",
+      "items": [],
+      "tokens": [
+        "any",
+        "before",
+        "by",
+        "call",
+        "cost",
+        "cut",
+        "filtered",
+        "locally",
+        "model",
+        "records",
+        "which"
+      ],
+      "numbers": [
+        78.0,
+        2500.0
+      ]
+    },
+    {
+      "id": "pi-inv-54569b47",
+      "source": "project_inventory.golden.md",
+      "lines": [
+        11
+      ],
+      "section": "inventory",
+      "kind": "core_fact",
+      "label": "Core facts",
+      "entry": "pi-inv-e38bbf74c",
+      "employer": null,
+      "role": null,
+      "start": null,
+      "end": null,
+      "text": "Validated every model answer against a JSON contract and retried within a fixed attempt limit.",
+      "items": [],
+      "tokens": [
+        "a",
+        "against",
+        "and",
+        "answer",
+        "attempt",
+        "contract",
+        "every",
+        "fixed",
+        "json",
+        "limit",
+        "model",
+        "retried",
+        "validated",
+        "within"
+      ],
+      "numbers": []
+    }
+  ]
+}

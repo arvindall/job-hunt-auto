@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import stat
 from tempfile import TemporaryDirectory
 import unittest
@@ -161,6 +162,31 @@ class DryRunTests(CliCase):
         for fragment in PRIVATE_FRAGMENTS:
             self.assertNotIn(fragment, out + err)
 
+    def test_the_tiers_line_and_the_cost_follow_the_tier_flags(self):
+        def worst(*extra):
+            _, out, _ = self.run_cli("--job-record", str(self.record_file), *extra, environ=REAL_ENV, factory=never_build)
+            amount = re.search(r"worst case \$([\d.]+) over up to (\d+) calls", out)
+            return out, float(amount.group(1)), int(amount.group(2))
+
+        default_out, default_cost, default_calls = worst()
+        self.assertIn("Tailoring tiers: standard then strong.", default_out)
+        alone_out, alone_cost, alone_calls = worst("--no-escalate")
+        self.assertIn("Tailoring tiers: standard (no escalation).", alone_out)
+        strong_out, strong_cost, strong_calls = worst("--tier", "strong")
+        self.assertIn("Tailoring tiers: strong (no escalation).", strong_out)
+        self.assertLess(alone_cost, default_cost)
+        self.assertLess(strong_cost, default_cost)
+        self.assertAlmostEqual(alone_cost + strong_cost, default_cost, places=4)
+        self.assertEqual(alone_calls + strong_calls, default_calls)
+        self.assertNotIn("standard: provider", strong_out)  # only the tier that runs is described
+
+    def test_effort_is_applied_to_the_tier_that_runs_and_only_that_one(self):
+        _, out, _ = self.run_cli("--job-record", str(self.record_file), "--tier", "strong", "--effort", "high", environ=REAL_ENV, factory=never_build)
+        self.assertIn("strong: provider=anthropic model=claude-opus-5-5 effort=high", out)
+        _, out, _ = self.run_cli("--job-record", str(self.record_file), environ=REAL_ENV, factory=never_build)
+        self.assertIn("standard: provider=anthropic model=claude-sonnet-5-5 effort=medium", out)
+        self.assertIn("strong: provider=anthropic model=claude-opus-5-5 effort=medium", out)
+
     def test_the_prompt_file_is_refused_outside_a_git_ignored_location(self):
         code, _, err = self.run_cli("--job-record", str(self.record_file), "--write-prompt", factory=never_build, private=False)
         self.assertEqual(code, 1)
@@ -302,6 +328,25 @@ class LiveTests(CliCase):
         self.assertEqual(code, 3)  # a low-confidence record gives no score, so the gate skips it
         self.assertIn("insufficient_data (low_confidence_job)", out)
         self.assertEqual(self.provider.calls, [])
+
+    def test_tier_strong_runs_the_strong_tier_alone(self):
+        code, out, _ = self.live({"strong-model": [json.dumps(good())]}, "--tier", "strong")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.provider.calls, ["strong-model"])
+        self.assertIn("Done: strong tier, strong-model, 1 attempt(s).", out)
+
+    def test_no_escalate_stops_after_the_standard_tier(self):
+        code, _, err = self.live({"std-model": [json.dumps(bad())] * 2, "strong-model": [json.dumps(good())]}, "--no-escalate")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.provider.calls, ["std-model", "std-model"])
+        self.assertIn("standard:", err)
+        self.assertNotIn("strong:", err)
+        self.assertEqual(self.written(), [])
+
+    def test_effort_reaches_the_provider_request(self):
+        code, _, _ = self.live({"std-model": [json.dumps(good())]}, "--effort", "high")
+        self.assertEqual(code, 0)
+        self.assertEqual({request.effort for request in self.provider.requests}, {"high"})
 
     def test_a_weak_job_is_skipped_with_exit_3_and_no_model_call(self):
         self.record_file.write_text(json.dumps(dict(EXTRACTED, work_mode="onsite")), encoding="utf-8")

@@ -48,6 +48,9 @@ terminal gets paths and counts, not the resume; add `--print` to see it.
 | `--force` | Tailor even when the local gate would skip the job. |
 | `--write-prompt` | Save the exact prompt to a private file. |
 | `--print` | Also print the Markdown. |
+| `--tier strong` | Run the strong tier alone (default: the standard tier first, then the strong tier if the checker rejects it). |
+| `--no-escalate` | Stop after the standard tier instead of falling back to the strong tier. |
+| `--effort low|medium|high` | Reasoning effort for the tier(s) that run. It is part of the prompt-cache key, so change it on purpose. |
 
 Exit codes: 0 done, 1 error or no acceptable output, 2 bad usage, 3 skipped by the local gate.
 

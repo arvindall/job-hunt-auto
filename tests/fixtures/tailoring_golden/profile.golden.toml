@@ -1,0 +1,9 @@
+# Synthetic profile for the tailoring evaluation. Every golden job is in Canada, where this
+# candidate already holds an open work permit, so authorization passes all of them. Salary is not
+# a profile field: resume_fit has no salary constraint, so the jobs' pay is only descriptive.
+[work_authorization]
+CA = "work_permit"
+
+[preferences]
+work_modes = ["remote", "hybrid"]
+target_seniority = ["senior", "staff"]
