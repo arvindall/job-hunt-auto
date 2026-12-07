@@ -23,7 +23,7 @@ retrieval = [
 
 # Explicit packages: setuptools cannot auto-discover one package in this flat repository.
 [tool.setuptools]
-packages = ["job_hunt_llm"]
+packages = ["job_hunt_llm", "tailoring"]
 
 [tool.setuptools.package-data]
 job_hunt_llm = ["model_prices.json"]

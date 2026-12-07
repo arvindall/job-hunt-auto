@@ -1,0 +1,21 @@
+Senior Backend Engineer
+
+Northwind Logistics is a fictional company that builds shipment tracking software for regional carriers. We are looking for a Senior Backend Engineer to join our platform team.
+
+Location: Remote, anywhere in Canada.
+Salary: $140,000 - $170,000 CAD per year, plus equity.
+
+What you will do
+- Design and run services that process shipment events.
+- Own database schemas and performance tuning for high-volume tables.
+- Build event pipelines and review code written by teammates.
+
+What we need
+- 6+ years of backend engineering experience.
+- Strong Java and Spring Boot, and solid PostgreSQL and Kafka skills.
+- Comfort with production on-call and code review.
+
+Nice to have
+- Kubernetes and Terraform.
+
+Our stack is Java, Spring Boot, PostgreSQL, Kafka and AWS.

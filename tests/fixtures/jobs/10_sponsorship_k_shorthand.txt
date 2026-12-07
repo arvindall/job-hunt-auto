@@ -1,0 +1,21 @@
+Staff Machine Learning Engineer
+
+Cobalt Vision is a fictional company building computer vision tools for manufacturing. We sponsor work visas for the right candidates and will support relocation.
+
+Location: Seattle, Washington, with a hybrid schedule.
+Compensation: $190K - $230K USD per year, plus equity and bonus.
+
+What you will do
+- Train and deploy vision models.
+- Build data pipelines for training data.
+- Mentor engineers and set technical direction for the team.
+
+Requirements
+- 8+ years of experience in machine learning or software engineering.
+- PyTorch and Python.
+- Experience deploying models to production.
+
+Nice to have
+- Experience with CUDA and Triton.
+
+Our team uses PyTorch, Python, Spark and Kubernetes.

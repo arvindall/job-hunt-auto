@@ -1,0 +1,19 @@
+Systems Software Engineer
+
+Granite Instruments is a fictional maker of laboratory equipment. Our software team writes the control software for our analyzers.
+
+You will
+- Develop device drivers and real-time control code.
+- Build the operator application used in the lab.
+- Support firmware engineers who work close to the hardware.
+
+Requirements
+- 4+ years of professional experience in C++ or C#.
+- Strong knowledge of multithreading and real-time systems.
+- Degree in computer engineering or a related field.
+
+Nice to have
+- Experience with Qt.
+
+Our stack: C++, C#, .NET and Qt.
+Location: Kitchener, Ontario, on-site in our lab.

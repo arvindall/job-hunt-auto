@@ -1,4 +1,4 @@
-<!-- AGENTS.md v1.2 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
+<!-- AGENTS.md v1.3 | Last reviewed: 2026-12-07 | job-hunt (public repo) -->
 # AGENTS.md: job-hunt
 
 Project rules for coding agents. Read this first. Keep it short and update it when the project changes.
@@ -10,7 +10,8 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 
 ## Layout
 - `resume-tailoring/`: tracked: `tailor_resume.py` (Anthropic API), `instructions.md` (operating rules), `CLAUDE.md`, `examples/` (placeholder templates). Local only and git-ignored: `master_resume.md` (canonical facts), `project_inventory.md`, `sample_tailored_resume_apple_backend.md` (style only), `current_job.md` (active job), `archive/`, `outputs/`.
-- `job_hunt_llm/`: shared LLM toolkit (model tiers with escalation and fallback, JSON contracts and validators, input guards, content-hash cache, cost ledger, price table). `scripts/`: `check_public_data.py` (scrubber) and `smoke_llm.py`. `tests/`: `unittest` suite. `.githooks/pre-commit`: runs the scrubber. `.env.example` and `pyproject.toml` (optional extras `llm` and `retrieval`).
+- `job_hunt_llm/`: shared LLM toolkit (model tiers with escalation and fallback, JSON contracts and validators, input guards, content-hash cache, cost ledger, price table). `scripts/`: `check_public_data.py` (scrubber), `smoke_llm.py` and `eval_job_records.py`. `tests/`: `unittest` suite. `.githooks/pre-commit`: runs the scrubber. `.env.example` and `pyproject.toml` (optional extras `llm` and `retrieval`).
+- `tailoring/`: deterministic job-search logic with no LLM SDK imports (`text_match.py`, `job_record.py`, `job_record_eval.py`). `tests/fixtures/jobs/`: synthetic postings with labels in `expected.json`.
 - `workflows/`: n8n workflow JSON (job finder and scorer, interview logging, category fetcher). Tracked in part.
 - `webhooks/`, `leetcode-emailer/`, `solution-reviewer/`, `interview-auto/`: n8n workflows for the LeetCode loop and interview prep. Currently untracked.
 - `n8n-data/`: docker-compose and `.env` for n8n. Local only, git-ignored, never commit.
@@ -23,6 +24,7 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Tests: `python3 -m unittest discover -s tests` (standard library, fake providers, no network or keys).
 - Public-data and secret scan: `python3 scripts/check_public_data.py --repo-root .`. The pre-commit hook runs it; enable it with `git config core.hooksPath .githooks`.
 - Toolkit check: `python3 scripts/smoke_llm.py --tier all` is a dry run. `--live --fresh` makes real calls and spends money, so it needs the owner's approval and a `CRITICAL:` note.
+- Job-record evaluation: `python3 scripts/eval_job_records.py` is a dry run that prints the worst-case cost. `--live` calls the cheap tier on every fixture and spends money, so it needs the owner's approval first. Its pass thresholds are fixed in `tailoring/job_record_eval.py`; never loosen one to pass.
 - n8n: `cd n8n-data && docker compose up -d`, UI at http://localhost:5678.
 - Validate a workflow file: `python3 -m json.tool <file> > /dev/null`.
 
@@ -41,7 +43,7 @@ THIS REPOSITORY IS PUBLIC. Everything tracked by git is visible to anyone. See "
 - Reorder, condense and emphasize existing evidence. Keep employers and dates unchanged.
 - Details: `resume-tailoring/instructions.md` and `resume-tailoring/CLAUDE.md`.
 
-## Conventions for new or changed LLM code (use `job_hunt_llm/`; redaction, retrieval, evals and fact checks are not built yet)
+## Conventions for new or changed LLM code (use `job_hunt_llm/`; local cleaning and an evaluation harness exist for job records in `tailoring/`; retrieval and fact checks are not built yet)
 - Process locally first. Filter, clean and score with plain Python before any model call. Never send bulk records to an LLM.
 - Structured extraction: one JSON contract with "never invent values" and `null` fallbacks, low temperature (0.1 to 0.2), an early-exit validator (valid JSON, required keys, types, allowed values) and a bounded retry loop that fails gracefully instead of crashing.
 - Model tiers, not a fixed model: cheap model for extraction and classification, stronger model only where evaluation shows it is needed. Read model names from config or environment, never hard-code them in logic. Claude 5.x models reject `temperature`: set `effort` instead and keep it constant per tier, because changing it invalidates prompt-cache hits.

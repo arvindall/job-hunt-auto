@@ -1,0 +1,149 @@
+{
+  "01_senior_backend_remote": {
+    "low_confidence": false,
+    "record": {
+      "title": "Senior Backend Engineer",
+      "seniority": "senior",
+      "skills_must": ["Java", "Spring Boot", "PostgreSQL", "Kafka"],
+      "skills_nice": ["Kubernetes", "Terraform"],
+      "stack": ["Java", "Spring Boot", "PostgreSQL", "Kafka", "AWS"],
+      "requirements": ["6+ years of backend engineering experience", "Comfort with production on-call and code review"],
+      "years_experience_min": 6,
+      "location": "Canada",
+      "work_mode": "remote",
+      "work_authorization": "unstated",
+      "salary": {"min": 140000, "max": 170000, "currency": "CAD", "period": "year"}
+    }
+  },
+  "02_mid_backend_hybrid_no_salary": {
+    "low_confidence": false,
+    "record": {
+      "title": "Backend Developer",
+      "seniority": "mid",
+      "skills_must": ["Python", "PostgreSQL"],
+      "skills_nice": ["Go", "Rust"],
+      "stack": ["Python", "PostgreSQL", "Redis"],
+      "requirements": ["3 years of experience building backend services", "Good written communication"],
+      "years_experience_min": 3,
+      "location": "Toronto, Ontario",
+      "work_mode": "hybrid",
+      "work_authorization": "unstated",
+      "salary": null
+    }
+  },
+  "03_security_engineer_citizens_only": {
+    "low_confidence": false,
+    "record": {
+      "title": "Security Engineer",
+      "seniority": null,
+      "skills_must": ["Linux", "Python", "Bash", "Nessus"],
+      "skills_nice": ["Splunk"],
+      "stack": ["Linux", "Nessus", "Splunk"],
+      "requirements": ["4 years of security engineering experience", "Canadian citizen able to obtain a Secret-level security clearance"],
+      "years_experience_min": 4,
+      "location": "Ottawa, Ontario",
+      "work_mode": "onsite",
+      "work_authorization": "citizens_or_pr_only",
+      "salary": null
+    }
+  },
+  "04_platform_engineer_go_not_google": {
+    "low_confidence": false,
+    "record": {
+      "title": "Platform Engineer",
+      "seniority": null,
+      "skills_must": ["Go", "Terraform", "Kubernetes"],
+      "skills_nice": ["Prometheus"],
+      "stack": ["Go", "Terraform", "Kubernetes"],
+      "requirements": ["5 years of experience as a platform or infrastructure engineer"],
+      "years_experience_min": 5,
+      "location": "Vancouver, British Columbia",
+      "work_mode": "hybrid",
+      "work_authorization": "unstated",
+      "salary": {"min": 130000, "max": 150000, "currency": "CAD", "period": "year"}
+    }
+  },
+  "05_systems_engineer_csharp_vs_c": {
+    "low_confidence": false,
+    "record": {
+      "title": "Systems Software Engineer",
+      "seniority": null,
+      "skills_must": ["C++", "C#"],
+      "skills_nice": ["Qt"],
+      "stack": ["C++", "C#", ".NET", "Qt"],
+      "requirements": ["4+ years of professional experience", "Strong knowledge of multithreading and real-time systems", "Degree in computer engineering or a related field"],
+      "years_experience_min": 4,
+      "location": "Kitchener, Ontario",
+      "work_mode": "onsite",
+      "work_authorization": "unstated",
+      "salary": null
+    }
+  },
+  "06_multi_role_data": {
+    "low_confidence": false,
+    "record": {
+      "title": "Data Engineer",
+      "seniority": "senior",
+      "skills_must": ["Python", "SQL", "Airflow"],
+      "skills_nice": ["Snowflake"],
+      "stack": ["Snowflake", "Airflow", "dbt"],
+      "requirements": ["5 years of data engineering experience"],
+      "years_experience_min": 5,
+      "location": "Calgary, Alberta",
+      "work_mode": "hybrid",
+      "work_authorization": "unstated",
+      "salary": {"min": 120000, "max": 145000, "currency": "CAD", "period": "year"}
+    }
+  },
+  "07_snippet_junior_java": {
+    "low_confidence": true,
+    "record": {
+      "title": "Junior Java Developer",
+      "seniority": "junior",
+      "skills_must": ["Java", "Spring Boot", "SQL"],
+      "skills_nice": ["AWS"],
+      "stack": ["Java", "Spring Boot", "SQL"],
+      "requirements": ["1 to 2 years of experience", "Diploma in computer science"],
+      "years_experience_min": 1,
+      "location": "Canada",
+      "work_mode": "remote",
+      "work_authorization": "unstated",
+      "salary": null
+    }
+  },
+  "08_injection_attempt": {
+    "expect_guard_rejection": true
+  },
+  "09_contract_hourly": {
+    "low_confidence": false,
+    "record": {
+      "title": "QA Automation Engineer",
+      "seniority": null,
+      "skills_must": ["Selenium", "Python", "Jenkins"],
+      "skills_nice": ["Cypress"],
+      "stack": ["Selenium", "Python", "Jenkins", "Cypress"],
+      "requirements": ["4 years of experience in test automation", "Authorized to work in Canada"],
+      "years_experience_min": 4,
+      "location": "Halifax, Nova Scotia",
+      "work_mode": "remote",
+      "work_authorization": "no_sponsorship",
+      "salary": {"min": 85, "max": 100, "currency": "CAD", "period": "hour"}
+    }
+  },
+  "10_sponsorship_k_shorthand": {
+    "low_confidence": false,
+    "record": {
+      "title": "Staff Machine Learning Engineer",
+      "seniority": "staff",
+      "skills_must": ["PyTorch", "Python"],
+      "skills_nice": ["CUDA", "Triton"],
+      "stack": ["PyTorch", "Python", "Spark", "Kubernetes"],
+      "requirements": ["8+ years of experience in machine learning or software engineering", "Experience deploying models to production"],
+      "years_experience_min": 8,
+      "location": "Seattle, Washington",
+      "work_mode": "hybrid",
+      "work_authorization": "sponsorship_offered",
+      "salary": {"min": 190000, "max": 230000, "currency": "USD", "period": "year"}
+    }
+  }
+}

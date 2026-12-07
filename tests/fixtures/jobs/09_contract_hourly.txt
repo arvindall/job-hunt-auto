@@ -1,0 +1,18 @@
+Contract QA Automation Engineer
+
+Redwood Media is a fictional streaming company. We need a QA Automation Engineer on a six-month contract to extend our automated test suites.
+
+Location: Halifax, Nova Scotia. Fully remote.
+Rate: $85 to $100 per hour CAD, billed through your own corporation.
+
+Requirements
+- 4 years of experience in test automation.
+- Selenium and Python.
+- Experience running tests in Jenkins pipelines.
+
+Nice to have
+- Experience with Cypress.
+
+Visa sponsorship is not available. Candidates must already be authorized to work in Canada.
+
+Our test stack is Selenium, Python, Jenkins and Cypress.

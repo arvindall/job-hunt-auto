@@ -1,0 +1,20 @@
+Backend Developer (Mid-Level)
+
+Harbourview Health is a fictional company building scheduling tools for clinics. Our Backend Developer will help us split a monolith into smaller services.
+
+Location: Toronto, Ontario. We work in a hybrid model with three days a week in our office.
+
+Responsibilities
+- Build and maintain APIs.
+- Write and tune queries.
+- Document and support the services you build.
+
+Requirements
+- 3 years of experience building backend services.
+- Python and PostgreSQL.
+- Good written communication.
+
+Nice to have
+- Go or Rust.
+
+Our stack is Python, PostgreSQL and Redis.

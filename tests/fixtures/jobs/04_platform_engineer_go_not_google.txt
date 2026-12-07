@@ -1,0 +1,18 @@
+Platform Engineer
+
+Lakeshore Cloud Services is a fictional company that runs internal developer platforms for retail teams. Several of our customers are Google Cloud users, and we help them move workloads between clouds.
+
+You will build internal tooling and APIs for our platform team and keep our infrastructure code in good shape.
+
+Requirements
+- 5 years of experience as a platform or infrastructure engineer.
+- Hands-on experience with Go.
+- Experience with Terraform and Kubernetes.
+
+Nice to have
+- Experience with Prometheus.
+
+Location: Vancouver, British Columbia (hybrid, two days in the office).
+Compensation: $130,000 - $150,000 CAD per year.
+
+Our stack is Go, Terraform and Kubernetes.

@@ -1,0 +1,22 @@
+Security Engineer
+
+Fictional Defence Systems Ltd. is hiring a Security Engineer for a government program.
+
+Location: Ottawa, Ontario. This role is on-site; remote work is not available.
+
+Eligibility: candidates must be Canadian citizens and able to obtain a Secret-level security clearance. We cannot consider applicants who are not citizens.
+
+You will
+- Review and harden server and network configurations.
+- Automate routine security checks.
+- Run vulnerability scans and triage the findings.
+
+Requirements
+- 4 years of security engineering experience.
+- Linux, Python and Bash.
+- Experience with Nessus or a similar scanner.
+
+Nice to have
+- Splunk.
+
+The team's tooling includes Linux, Nessus and Splunk.

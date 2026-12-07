@@ -1,0 +1,17 @@
+Data Engineer and Analytics Engineer
+
+Brightmoor Retail is a fictional retailer hiring for two roles on its data team. The first role is a Data Engineer; the second is an Analytics Engineer.
+
+Role 1: Data Engineer (senior)
+Location: Calgary, Alberta (hybrid, two days in the office).
+You will build and monitor batch data pipelines.
+Requirements: 5 years of data engineering experience; Python and SQL; experience with Airflow. Snowflake is preferred.
+Pay for this role is $120,000 - $145,000 CAD per year.
+
+Role 2: Analytics Engineer
+Location: Montreal, Quebec, on-site.
+You will model data for the finance team.
+Requirements: 2 years of analytics engineering experience; SQL; dbt.
+Pay for this role is $95,000 - $115,000 CAD per year.
+
+Our data stack is Snowflake, Airflow and dbt.
