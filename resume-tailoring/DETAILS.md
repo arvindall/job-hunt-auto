@@ -5,7 +5,7 @@ wrong. Commands are in `QUICK_REFERENCE.md`, the first-run guide is `README.md`,
 rules are in the repository's `AGENTS.md`. This replaces the old design notes for the retired
 single-prompt script (`OUTPUT_MODE`, one big prompt, a model that wrote the whole resume).
 
-Status: shipped and tested offline. The tailoring code has never made a live model call.
+Status: shipped and tested offline, and used live in four runs by the owner (see section 8).
 
 ## 1. Design principles
 
@@ -98,6 +98,9 @@ of a boundary a problem is on before changing anything.
 - **Open:** `placed` in the run's `.json` (the entry each bullet went under, and
   `jobs_without_bullets` for jobs the model gave nothing for) and the `.md` itself. A wrong
   heading or date is never the model's doing: fix the source file and rebuild the facts.
+- A job you expected is missing from the resume: that is the model's allocation, not a rendering bug.
+  Rule 6 in `RULES` asks for at least one bullet under every relevant job, and `jobs_without_bullets`
+  lists any job the model skipped.
 
 ## 4. The verdict: check codes
 
@@ -152,8 +155,12 @@ thresholds pinned in `tailoring/tailor_eval.py` and `tests/test_tailoring_eval.p
 
 ## 8. Known limits and what is unverified
 
-- Never run live: the prompt-cache saving, the strong-tier escalation path, and the checker's
-  false-positive rate on a model's paraphrases are all unmeasured.
+- Run live so far: four standard-tier calls on two real job records (two pairs, about $0.09 in
+  total). The prompt cache works (a prefix of about 7,000 tokens was written, then read) and, after
+  rule 6 of the prompt was rewritten, every relevant job was placed in both runs of the second pair.
+  That is a smoke check on one resume, not a measurement.
+- Never run live: the strong-tier escalation path, the fallback models, and the checker's
+  false-positive rate on a model's paraphrases are unmeasured.
 - A bare year-like number ("2000 users") is read as a year; a number right after a technology name
   ("Redis 10") is read as a version.
 - A technology the checker has never heard of is caught only if the posting names it, it is in the

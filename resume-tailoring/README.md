@@ -10,10 +10,12 @@ a free-text resume). `tailor_resume.py` now runs on the shared toolkit (`job_hun
 
 ## Status
 
-Shipped and tested offline with fake providers. The tailoring code has **never made a live model
-call**, so two things are unverified: that the prompt cache is actually hit, and how often the
-checker rejects a truthful paraphrase. `scripts/eval_tailoring.py` is the offline-tested harness for
-measuring the second one on synthetic data; its live sweep has not been run (see
+Shipped and tested offline with fake providers, and used live in four runs by the owner (two
+pairs, standard tier, about $0.09 in total). Those runs showed that the prompt cache is hit (the first
+call of a pair writes the prefix, the second reads it at the cache-read price) and that, once prompt
+rule 6 asked for it, the model places bullets under every relevant job. Still unmeasured: how often
+the checker rejects a truthful paraphrase, and how the tiers compare. `scripts/eval_tailoring.py` is
+the offline-tested harness for that, on synthetic data; its live sweep has not been run (see
 `QUICK_REFERENCE.md`).
 
 ## Public showcase boundary

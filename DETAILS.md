@@ -1,454 +1,239 @@
-# Detailed Setup Guide - Automated Job Search Pipeline
+# Job finder: how it works, how to run it, how to change it
 
-This is the comprehensive version with every step explained.
+The finder is an n8n workflow, `workflows/job_finder_scrorer_v2/job_finder_scrorer_v2.json`. Every
+five hours it searches Adzuna, filters and scores the postings in plain JavaScript (no model, no
+cost) and appends the promising ones to a Google Sheet. A short setup is in the root `README.md`,
+commands and fixes are in `QUICK_REFERENCE.md`, and the project rules and current status are in
+`AGENTS.md`. Resume tailoring has its own guide in `resume-tailoring/README.md`.
 
-> **CSV-era guide, kept until Step 2.8.** This describes the first version of the job finder, which
-> appended to `applications.csv`. The finder in use now writes to Google Sheets and its prefilter is
-> being reworked, so node names, item counts and output paths below are out of date. For resume
-> tailoring see `resume-tailoring/README.md`; for the project's rules and current status, `AGENTS.md`.
+> This replaces the guide for the first version, which wrote `applications.csv` from a
+> `workflow.json` template. That file was never part of this repository and the CSV path is gone.
 
-For quick steps, see the main `README.md`.  
-For instant fixes, see `QUICK_REFERENCE.md`.
+## 1. What a run does, node by node
 
----
+1. **Every 5h** (schedule) and **Manual Trigger** both start **Generate Searches**.
+2. **Generate Searches** emits 10 searches: 7 for Canada (4 remote searches with no city, plus
+   Toronto twice and Vancouver once) and 3 for India (Hyderabad twice, Bengaluru once). Each carries
+   a `what_exclude` string for Adzuna: `php .net c# cobol`, plus `qa support` on 8 of the 10.
+3. **Adzuna Job Finder** (HTTP) asks Adzuna for page 1 of each search, 10 results, newest first, one
+   request every 3 seconds. The keys are read as `$env.Adzuna_App_ID` and `$env.Adzuna_App_Key`.
+4. **Merge Search Metadata** pairs each response with the search that made it (by position).
+5. **Normalize + Filter** flattens the results into 22 fields, then drops postings (section 2).
+6. **Dedupe Jobs** keeps the postings it has not seen in the last 14 days. It remembers them in the
+   workflow's static data, keyed by `adzuna|id|<id>` (or `adzuna|key|<company|title|location>` when
+   there is no id), and adds `dedupe_key` and `first_seen_ts`.
+7. **Score Jobs** gives each posting a `fit_score` from 0 to 100 and a `decision` (section 3).
+8. **Build Apply Search URL** adds `apply_search_url`, a web search for the company and title across
+   the common applicant-tracking sites.
+9. **If Shortlisted** passes postings whose decision is `apply` or `maybe`. **Map Sheets Row** turns
+   each into the 34 columns below and **Append to job_finder Sheet** appends the row. Postings
+   scored `skip` are not stored anywhere.
+10. **Top 5 Shortlist** takes the five best `apply` or `maybe` postings of the run and **Build Digest
+    HTML** formats them as `email_subject` and `email_html`. No node sends it: there is no email
+    node in the workflow.
 
-## Overview
+The 34 sheet columns, in order: `run_ts`, `source`, `country`, `search_query`, `where`, `job_id`,
+`job_key`, `dedupe_key`, `title`, `company`, `location`, `normalized_location`, `is_remote_hint`,
+`description`, `created_at_source`, `job_url`, `apply_search_url`, `category`, `contract_type`,
+`contract_time`, `salary_min`, `salary_max`, `title_score`, `skill_score`, `location_score`,
+`company_score`, `freshness_score`, `penalty_score`, `fit_score`, `decision`, `decision_reason`,
+`status`, `first_seen_ts`, `notes`. A test pins this list (`sheet_columns` in
+`tests/finder_prefilter/cases.json`), so a rename cannot slip in unnoticed.
 
-You're building a workflow automation that:
+## 2. What the filter drops
 
-- Runs every 5 hours automatically.
-- Searches queries across Canada (Toronto) and India (Hyderabad, Bengaluru).
-- Fetches 3 jobs per search from Adzuna API (21 total per run).
-- Filters for Java/C++/Python backend roles only.
-- Deduplicates against previous runs (30-day memory).
-- Appends to a CSV file on your Mac.
+A posting must pass three checks, in this order:
 
-**Expected output:** 40–60 relevant jobs per day, 280–420 per week.
+1. **Relevance.** Its title is one of the preferred titles (software engineer, backend engineer,
+   senior, staff, lead and principal variants), or its text shows a backend signal (`backend`,
+   `java`, `spring`, `microservices`, `api`, `distributed`, and plurals).
+2. **Deny lists.**
+   - Role words are judged on the **title only**: intern, junior, student, coop, qa, tester, sdet,
+     support, administrator, and their plurals. In a description these are ordinary words
+     ("support our customers", "mentor junior engineers", "partner with QA").
+   - Phrases that say what kind of posting it is are judged on the whole text: internship, entry
+     level, co-op, help desk.
+   - Technologies to avoid are judged on the title, description and search query: php, `.net`,
+     `c#`, cobol, micro focus, wordpress, drupal, salesforce, servicenow, ios, android.
+3. **Blocked companies.** A short default list (tcs, wipro, cognizant, hcl) plus your own names from
+   the `JOB_FINDER_BLOCKED_COMPANIES` environment variable (comma separated). No personal name is
+   kept in the workflow file. If n8n blocks environment access, only the default list applies.
 
----
+### How terms match
 
-## Time Estimates (Realistic)
+A term matches only as a **whole word**, ignoring case, so `intern` does not match `internal`,
+`java` does not match `javascript`, `ios` does not match `scenarios`, `qa` does not match `qatar`
+and `api` does not match `capital`. A hyphen or slash beside the term still counts as a boundary
+(`Java-based` matches `java`). A term that starts or ends with punctuation needs a boundary only on
+its letter side, so `.net` matches `ASP.NET` but not `.network`. There is no stemming: plural forms
+are listed on purpose (`interns`, `students`, `apis`).
 
-| Scenario | Time |
-|----------|------|
-| Best case (Docker already installed) | 15–20 min |
-| Typical (first-time Docker, 1–2 issues) | 45–60 min |
-| Complex (permissions, API issues) | 2–3 hours |
+This is the finder's own matcher. It is not `tailoring/text_match.contains_term`, which treats a
+hyphen compound as a different term; that is right for resume skills and wrong here.
 
----
+## 3. The score
 
-## Prerequisites
+`fit_score` is the sum of these, minus the penalties, kept between 0 and 100. It is a title, keyword
+and location prefilter, not a resume fit (that is `resume_fit`, in `tailoring/`).
 
-### Required
+- **Title** (the first line that matches wins): staff backend software engineer 32, senior backend
+  engineer 30, staff software engineer 28, senior software engineer 26, backend engineer 24,
+  software engineer ii 22, software engineer 18.
+- **Skills**, at most 35 in total: java 10, spring 8, backend 6, microservices 4, distributed 3,
+  api 2, kafka 2, sql (also mysql, postgresql, sqlite, nosql) 2.
+- **Location**: Canada with a remote hint 15, otherwise Toronto 15, Vancouver 12, Hyderabad 15,
+  Bengaluru 10, Canada 10, India 8.
+- **Company**: 10 for a company on the short preferred list.
+- **Freshness**: posted within 24 hours 10, within 72 hours 7, within 7 days 4.
+- **Penalties**: 20 each for php, `.net` or dotnet, `c#`, cobol in the title or description; 10 each
+  for `qa` or `support` in the title; 15 for a blocked company.
 
-- Mac, Windows, or Linux computer that can stay running.
-- Admin/sudo access.
-- 10 GB free disk space.
-- Stable internet.
-- Adzuna developer account (free):
-  - https://developer.adzuna.com/signup
-  - Note your `app_id` and `app_key`.
+Decision: `apply` at 80 or more, `maybe` at 65 or more, otherwise `skip`.
 
-### Optional
+## 4. Setup
 
-- Basic terminal familiarity.
-- Text editor (TextMate, VS Code, nano).
-- GitHub account for version control.
+### 4.1 Docker and n8n
 
----
-
-## Step 1: Install Docker
-
-### macOS
-
-```bash
-# Download Docker Desktop
-open https://www.docker.com/products/docker-desktop/
-
-# Install the .dmg file (drag into Applications)
-# Launch Docker Desktop from Applications
-# Wait for "Docker Desktop is running" (whale icon in menu bar)
-
-# Verify
-docker --version
-# Expect: Docker version 24.x.x or similar
-```
-
-If Docker doesn’t start:
-
-- Check System Settings → Privacy & Security → allow Docker.
-- Restart the Mac.
-- Relaunch Docker Desktop.
-
-### Windows
-
-1. Download Docker Desktop `.exe` from the same link.
-2. Run installer and follow prompts.
-3. Restart if asked.
-4. Launch Docker Desktop.
-5. Verify with `docker --version` in Command Prompt.
-
-### Linux (Ubuntu/Debian)
-
-```bash
-sudo apt update
-sudo apt install docker.io docker-compose -y
-sudo systemctl start docker
-sudo systemctl enable docker
-
-# Add yourself to docker group (optional convenience)
-sudo usermod -aG docker $USER
-# Log out and back in
-
-docker --version
-```
-
----
-
-## Step 2: Create Project Structure
-
-In Terminal on macOS:
-
-```bash
-# Create directories
-mkdir -p ~/job-hunt/n8n-data
-mkdir -p ~/job-hunt/logs
-
-# Go to n8n config folder
-cd ~/job-hunt/n8n-data
-```
-
-- `~/job-hunt/n8n-data` → Docker + n8n config.
-- `~/job-hunt/logs` → CSV output (mounted into container).
-
----
-
-## Step 3: Configure Environment (`.env`)
-
-### Create `.env`
-
-```bash
-cd ~/job-hunt/n8n-data
-mate .env
-```
-
-Paste:
-
-```bash
-Adzuna_App_ID=REPLACE_WITH_YOUR_APP_ID
-Adzuna_App_Key=REPLACE_WITH_YOUR_APP_KEY
-```
-
-Replace with your actual values from https://developer.adzuna.com/dashboard.
-
-Example final `.env`:
-
-```bash
-Adzuna_App_ID=a1b2c3d4
-Adzuna_App_Key=abc123def456xyz789
-```
-
-**Important:**
-
-- No spaces around `=`.
-- No quotes.
-
----
-
-## Step 4: Docker Compose (`docker-compose.yml`)
-
-In the same folder:
-
-```bash
-cd ~/job-hunt/n8n-data
-mate docker-compose.yml
-```
-
-Paste:
+Install Docker, then in `n8n-data/` (local only, git-ignored) keep a `docker-compose.yml` like this
+and a `.env` beside it:
 
 ```yaml
-version: '3.8'
-
 services:
   n8n:
     image: n8nio/n8n:latest
-    container_name: n8n-job-hunt
     restart: unless-stopped
     ports:
       - "5678:5678"
     environment:
-      - N8N_RESTRICT_FILE_ACCESS_TO=/files
-      - N8N_BLOCK_FILE_ACCESS_TO_N8N_FILES=false
-      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false
-      - NODE_FUNCTION_ALLOW_BUILTIN=fs
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
     volumes:
       - n8n_data:/home/node/.n8n
-      - ../logs:/files
     env_file:
       - .env
-
 volumes:
   n8n_data:
-    driver: local
 ```
 
-Save.
+`N8N_BLOCK_ENV_ACCESS_IN_NODE=false` is needed. n8n's documentation says it blocks `$env` in
+expressions and the Code node by default (`true`) and allows it only when the value is exactly
+`false`. The finder reads its keys, its sheet and its blocked companies that way. Because any
+workflow can then read every variable in that `.env`, keep only finder settings in it: the model
+keys for the Python toolkit live in the repository's root `.env`, which n8n never sees.
 
-**What this does:**
+Start it with `cd n8n-data && docker compose up -d` and open http://localhost:5678.
 
-- Exposes n8n at `http://localhost:5678`.
-- Mounts `~/job-hunt/logs` as `/files` in container.
-- Loads Adzuna credentials from `.env`.
-- Allows the `fs` module so n8n can write files.
-
----
-
-## Step 5: Fix Folder Permissions (macOS/Linux only)
+### 4.2 Environment variables (`n8n-data/.env`)
 
 ```bash
-cd ~/job-hunt
-
-# Make logs folder owned by UID 1000 (n8n user in container)
-sudo chown -R 1000:1000 logs
-
-# Make it fully writable
-sudo chmod 777 logs
-
-# Verify
-ls -la logs/
-# Look for: drwxrwxrwx ... logs
+Adzuna_App_ID=YOUR_APP_ID
+Adzuna_App_Key=YOUR_APP_KEY
+JOB_FINDER_SHEET_ID=THE_ID_FROM_YOUR_SHEET_URL
+JOB_FINDER_BLOCKED_COMPANIES=Example Staffing, Another Agency
 ```
 
-Windows: no changes needed here.
+No spaces around `=`, no quotes. The Adzuna names are case-sensitive. The last line is optional.
+After editing `.env`, recreate the container (`docker compose up -d --force-recreate`).
 
----
+### 4.3 The Google Sheet
 
-## Step 6: Start n8n
+Create a sheet with a tab named `job_finder` and put the 34 column names from section 1 in its first
+row, exactly as written. The workflow file has no credential in it: after importing, open
+**Append to job_finder Sheet**, pick (or create) a Google Sheets OAuth2 credential, and check the
+column mapping.
+
+### 4.4 Import and first run
+
+1. In n8n: Workflows, then the menu, then Import from file, and choose
+   `workflows/job_finder_scrorer_v2/job_finder_scrorer_v2.json`.
+2. Set the credential on the Sheets node (4.3).
+3. Run **Manual Trigger**. Walk the nodes: Generate Searches shows 10 items, Adzuna Job Finder 10
+   responses, then Normalize + Filter and Dedupe Jobs show what survived.
+4. Check the `job_finder` tab for new rows.
+
+The export is saved inactive. Publish the workflow in n8n to run it on the 5-hour schedule while
+Docker is running.
+
+## 5. Tests
+
+The workflow's Code nodes are JavaScript, so the tests run them rather than copies of them.
 
 ```bash
-cd ~/job-hunt/n8n-data
-
-# Start container in background
-docker compose up -d
-
-# Verify container is running
-docker ps
-# Expect a line with "n8n-job-hunt" and "Up"
+python3 -m unittest discover -s tests -p "test_finder_prefilter.py" -v
 ```
 
-If n8n exits immediately:
+- `tests/finder_prefilter/harness.js` loads the workflow JSON and runs the code of **Normalize +
+  Filter**, **Score Jobs** and **Map Sheets Row** in a stub of n8n's sandbox: `items`, `$env`, a
+  fixed clock. No network, no n8n, no Google, no Adzuna.
+- `tests/finder_prefilter/cases.json` holds 56 synthetic cases and no real posting or company. Each
+  has `expect_before` (what the original workflow did) and `expect` (what it must do now), so every
+  behaviour change is visible in one file. 20 cases changed and 36 did not; no kept posting changed
+  its `apply`, `maybe` or `skip` decision. It also pins the 22 fields **Normalize + Filter** hands
+  on and the 34 sheet columns.
+- `tests/test_finder_prefilter.py` runs the harness with `node` from your PATH, or else with the
+  Node inside the local n8n image (the engine the workflow really runs on), with networking off. It
+  never pulls an image. With neither available the harness tests are **skipped and say so**; the
+  static checks on the workflow file still run (no long token or sheet id in the file, the node
+  names, whole-word matching in both nodes, the environment-based settings).
+
+To see what the workflow does now, run the harness in dump mode (Docker form shown):
 
 ```bash
-docker compose logs n8n
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD":/repo:ro \
+  --entrypoint node n8nio/n8n:latest /repo/tests/finder_prefilter/harness.js \
+  --mode dump --workflow /repo/workflows/job_finder_scrorer_v2/job_finder_scrorer_v2.json \
+  --cases /repo/tests/finder_prefilter/cases.json
 ```
 
-Look for:
+## 6. Changing the lists safely
 
-- `.env` missing or invalid.
-- Port 5678 already in use.
-- Other configuration errors.
+1. Edit the list in the node (for example `denyTitleTerms` in **Normalize + Filter**), in n8n and
+   in the exported JSON. Remember there is no stemming: add plural forms yourself.
+2. Add a case to `cases.json` that shows the change, and run the harness in dump mode.
+3. Read the difference between `expect_before` and the new output deliberately, then record it in
+   `expect`. Never edit `expect` just to make a test pass.
+4. Run the tests, then the scan (`python3 scripts/check_public_data.py --repo-root .`) after
+   `git add` of the explicit paths.
 
-### Open n8n UI
+## 7. Known limits
 
-- Browser: http://localhost:5678
-- First time:
-  - Create account (email + password, stored locally).
-  - Skip any onboarding.
+- **Adzuna filters first.** `what_exclude` asks Adzuna to leave out any ad containing those words,
+  so on the 8 searches that exclude `qa support`, an ad whose snippet says "support our customers"
+  never reaches this workflow, even though the local filter now accepts it. Dropping `qa support`
+  from `backendExclude` in **Generate Searches** is a decision for the owner; it would let more
+  postings through.
+- **Only a snippet.** Adzuna returns a snippet of the description, and only page 1 (10 results) of
+  each search, so matching works on little text.
+- **The search text counts.** The query is part of the text searched for the backend signal, so any
+  result of a search containing `backend` or `java` passes that check. This is unchanged and pinned
+  by a test.
+- **The penalties rarely fire.** **Normalize + Filter** already drops the same technologies and
+  blocked companies, so a posting that reaches **Score Jobs** normally has `penalty_score` 0.
+- **No stemming, and a domain still matches `.net`.** Plurals are listed by hand, and text such as
+  `careers.example.net` is read as `.net`.
+- **Company names match as words anywhere in the name**, so `hcl` also matches "Foo HCL Bar".
+- **Skipped postings are not stored**, so the sheet cannot show what the filter dropped.
+- **The digest is built, not sent.**
 
-If UI is blank:
+## 8. Troubleshooting
 
-- Try private/incognito window.
-- Clear browser cache.
-- Restart container: `docker compose restart`.
+- An error about env vars being denied, or empty keys: `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` is missing from
+  the compose file, or the container was not recreated after the change.
+- Adzuna `401`: check `Adzuna_App_ID` and `Adzuna_App_Key` (exact spelling, no quotes), then
+  recreate the container.
+- The Sheets node asks for a credential or cannot find the document: select a credential on the
+  node, check `JOB_FINDER_SHEET_ID`, and check the tab is named `job_finder`.
+- Values land in the wrong columns, or a column stays empty: the sheet's first row must match the 34
+  names in section 1 exactly.
+- Nothing new for days: Dedupe Jobs remembers a posting for 14 days; also check the workflow is
+  published (the export is saved inactive).
+- Empty results from a search: simplify its `search_query` in **Generate Searches**.
+- A harness test is skipped: install Node, or have the n8n image available locally.
 
----
+## 9. Keeping the public repository clean
 
-## Step 7: Workflow JSON (`workflow.json`)
-
-Create the workflow file:
-
-```bash
-cd ~/job-hunt
-mate workflow.json
-```
-
-Paste the following (entire block):
-
-```json
-{
-  "name": "Job Search - Canada & India",
-  "nodes": [
-    {
-      "parameters": {
-        "rule": {
-          "interval": [{"field": "hours", "hoursInterval": 5}]
-        }
-      },
-      "id": "1",
-      "name": "Every 5h (5/day)",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": 
-    },
-    {
-      "parameters": {
-        "jsCode": "const searches = [\n  { country: \"ca\", where: \"Toronto\", search_query: \"software engineer backend\" },\n  { country: \"ca\", where: \"Toronto\", search_query: \"senior backend engineer java\" },\n  { country: \"ca\", where: \"Toronto\", search_query: \"staff backend engineer java\" },\n  { country: \"in\", where: \"Hyderabad\", search_query: \"software engineer backend java\" },\n  { country: \"in\", where: \"Hyderabad\", search_query: \"senior backend engineer java\" },\n  { country: \"in\", where: \"Hyderabad\", search_query: \"staff backend engineer java\" },\n  { country: \"in\", where: \"Bengaluru\", search_query: \"java spring boot engineer backend\" }\n];\nreturn searches.map(s => ({ json: s }));"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": ,
-      "id": "2",
-      "name": "Generate Searches"
-    },
-    {
-      "parameters": {
-        "url": "={{ 'https://api.adzuna.com/v1/api/jobs/' + $json.country + '/search/1?app_id=' + $env.Adzuna_App_ID + '&app_key=' + $env.Adzuna_App_Key + '&results_per_page=3&what=' + encodeURIComponent($json.search_query) + '&where=' + encodeURIComponent($json.where) + '&sort_by=date' }}",
-        "options": {
-          "batching": {
-            "batch": {
-              "batchSize": 1,
-              "batchInterval": 3000
-            }
-          }
-        }
-      },
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.4,
-      "position": ,
-      "id": "3",
-      "name": "Adzuna Job Finder"
-    },
-    {
-      "parameters": {
-        "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const body = item.json;\n  const results = body.results || [];\n  const country = item.json.country;\n  const where = item.json.where;\n  const search_query = item.json.search_query;\n  for (const r of results) {\n    out.push({\n      json: {\n        job_id: r.id,\n        job_url: r.redirect_url,\n        title: r.title,\n        company: r.company?.display_name,\n        location: r.location?.display_name,\n        created: r.created,\n        description: r.description,\n        country,\n        where,\n        search_query\n      }\n    });\n  }\n}\nreturn out;"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": ,
-      "id": "4",
-      "name": "Extract Top 3 Jobs"
-    },
-    {
-      "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nstaticData.seen ??= {};\nconst now = Date.now();\nconst TTL_DAYS = 30;\nconst ttlMs = TTL_DAYS * 24 * 60 * 60 * 1000;\nfor (const [k, ts] of Object.entries(staticData.seen)) {\n  if (typeof ts === 'number' && (now - ts) > ttlMs) delete staticData.seen[k];\n}\nconst out = [];\nfor (const item of $input.all()) {\n  const key = item.json.job_id || item.json.job_url;\n  if (!key) continue;\n  if (staticData.seen[key]) continue;\n  staticData.seen[key] = now;\n  out.push(item);\n}\nreturn out;"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": ,
-      "id": "5",
-      "name": "Dedupe Jobs"
-    },
-    {
-      "parameters": {
-        "jsCode": "const items = $input.all();\nconst denyTitle = ['intern', 'internship', 'junior', 'entry', 'student', 'co-op', 'coop', 'qa', 'tester', 'sdet', 'support', 'administrator', 'qe'];\nconst allowTech = ['java', 'spring', 'spring boot', 'kotlin', 'jvm', 'c++', 'cpp'];\nconst backendSignals = ['backend', 'back-end', 'server-side', 'api', 'microservices', 'distributed', 'platform'];\nconst denyTech = ['php', '.net', 'c#', 'cobol', 'micro focus'];\nfunction norm(s) { return (s || '').toLowerCase(); }\nconst out = [];\nfor (const it of items) {\n  const j = it.json;\n  if (!j.job_url || !j.title) continue;\n  const title = norm(j.title);\n  const desc = norm(j.description);\n  const q = norm(j.search_query);\n  const blob = `${title} ${desc} ${q}`;\n  if (denyTitle.some(w => blob.includes(w))) continue;\n  if (denyTech.some(w => blob.includes(w))) continue;\n  const hasTech = allowTech.some(t => blob.includes(t));\n  if (!hasTech) continue;\n  const hasBackend = backendSignals.some(s => blob.includes(s));\n  const genericSE = title.includes('software engineer') || title.includes('engineer');\n  if (!(hasBackend || (genericSE && backendSignals.some(s => q.includes(s))))) continue;\n  out.push(it);\n}\nreturn out;"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": ,
-      "id": "6",
-      "name": "Filter Valid Jobs"
-    },
-    {
-      "parameters": {
-        "jsCode": "const items = $input.all();\nif (!items.length) return [];\nconst staticData = $getWorkflowStaticData('global');\nstaticData.csvHeaderWritten ??= false;\nfunction esc(v) {\n  if (v === null || v === undefined) return '';\n  const s = String(v);\n  return /[\",\\n]/.test(s) ? `\"${s.replace(/\"/g, '\"\"')}\"` : s;\n}\nconst header = 'timestamp,country,where,search_query,job_url,title,company,location,status\\n';\nconst now = $now.setZone('America/Los_Angeles').toFormat(\"ccc yyyy-LL-dd HH:mm 'PST'\");\nconst lines = items.map(it => {\n  const j = it.json;\n  return [now, j.country ?? '', j.where ?? '', j.search_query ?? '', j.job_url ?? '', j.title ?? '', j.company ?? '', j.location ?? '', 'pending'].map(esc).join(',') + '\\n';\n}).join('');\nconst csv_text = (staticData.csvHeaderWritten ? '' : header) + lines;\nstaticData.csvHeaderWritten = true;\nreturn [{ json: { csv_text } }];"
-      },
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": ,
-      "id": "7",
-      "name": "Build CSV Text"
-    },
-    {
-      "parameters": {
-        "operation": "toText",
-        "sourceProperty": "csv_text",
-        "options": {"fileName": "applications.csv"}
-      },
-      "type": "n8n-nodes-base.convertToFile",
-      "typeVersion": 1.1,
-      "position": ,
-      "id": "8",
-      "name": "Convert to File"
-    },
-    {
-      "parameters": {
-        "operation": "write",
-        "fileName": "/files/applications.csv",
-        "options": {"append": true}
-      },
-      "type": "n8n-nodes-base.readWriteFile",
-      "typeVersion": 1.1,
-      "position": ,
-      "id": "9",
-      "name": "Write to Disk"
-    }
-  ],
-  "connections": {
-    "Every 5h (5/day)": {"main": [[{"node": "Generate Searches", "type": "main", "index": 0}]]},
-    "Generate Searches": {"main": [[{"node": "Adzuna Job Finder", "type": "main", "index": 0}]]},
-    "Adzuna Job Finder": {"main": [[{"node": "Extract Top 3 Jobs", "type": "main", "index": 0}]]},
-    "Extract Top 3 Jobs": {"main": [[{"node": "Dedupe Jobs", "type": "main", "index": 0}]]},
-    "Dedupe Jobs": {"main": [[{"node": "Filter Valid Jobs", "type": "main", "index": 0}]]},
-    "Filter Valid Jobs": {"main": [[{"node": "Build CSV Text", "type": "main", "index": 0}]]},
-    "Build CSV Text": {"main": [[{"node": "Convert to File", "type": "main", "index": 0}]]},
-    "Convert to File": {"main": [[{"node": "Write to Disk", "type": "main", "index": 0}]]}
-  },
-  "settings": {"executionOrder": "v1"}
-}
-```
-
-Save.
-
----
-
-## Step 8: Import Workflow into n8n
-
-1. Open n8n (http://localhost:5678).
-2. Click **Workflows** in left sidebar.
-3. Click **Add workflow**.
-4. Click **⋮ → Import from file**.
-5. Select `~/job-hunt/workflow.json`.
-6. Click **Import**.
-
-You should see 9 nodes in a straight line.
-
----
-
-## Step 9: Manual Test Run
-
-1. Click **Execute workflow** (play icon).
-2. Wait ~30 seconds.
-
-Check each node’s output by clicking it:
-
-- Generate Searches → 7 items.
-- Adzuna Job Finder → 7 items (each with `results`).
-- Extract Top 3 Jobs → 21 items.
-- Dedupe Jobs → 3–21 items (depending on past runs).
-- Filter Valid Jobs → 8–15 items.
-- Build CSV Text → 1 item.
-- Write to Disk → success.
-
-Check CSV:
-
-```bash
-cat ~/job-hunt/logs/applications.csv
-```
-
-You should see header + rows with CA/IN jobs.
-
----
-
-## Step 10: Activate Schedule
-
-1. Click **Publish** in the workflow.
-2. Workflow should show “Active”.
-
-Now it runs every 5 hours while Docker is running.
-
----
-
-## Customization & Troubleshooting
-
-- For customization (cities, filters, schedule) and error fixes, see `QUICK_REFERENCE.md`.
-- For a short version of setup, see the main `README.md`.
+- The workflow file holds no key: Adzuna and the sheet are `$env` expressions, and your blocked
+  companies are in `.env`. Exporting from n8n can put a real sheet id back in the file; the tests fail
+  on any long id or token, and the scan checks your personal terms. Run both before committing an
+  export, and never commit credentials or `.env`.
+- The pre-change copy of the workflow is in the git-ignored `workflows/job_finder_scrorer_v2/backups/`.
+  It still holds a personal term, so it must stay untracked.

@@ -1,305 +1,123 @@
-# Quick Reference - Job Search Automation
+# Quick reference: the job finder (n8n + Adzuna + Google Sheets)
 
-This file is the “cheat sheet” for your n8n + Adzuna pipeline.
-
-> **CSV-era cheat sheet, kept until Step 2.8.** It describes the first version of the job finder
-> (nodes that build and append `applications.csv`). The finder in use now writes to Google Sheets and
-> its prefilter is being reworked, so node names, item counts and output paths here are out of date.
-> The Docker and n8n start, stop and permission fixes below still apply. For resume tailoring see
-> `resume-tailoring/QUICK_REFERENCE.md`.
+A cheat sheet for the workflow in `workflows/job_finder_scrorer_v2/`. How it works and how to set it
+up: `DETAILS.md`. Resume tailoring has its own sheet: `resume-tailoring/QUICK_REFERENCE.md`.
 
 ---
 
-## Core Commands
-
-### Start / Stop / Restart n8n
+## Start, stop, look
 
 ```bash
-cd ~/job-hunt/n8n-data
-
-# Start in background
-docker compose up -d
-
-# Stop
-docker compose down
-
-# Restart
-docker compose restart
-
-# Check running containers
-docker ps
-
-# View n8n logs (live)
-docker compose logs -f n8n
-
-# Last 50 log lines
+cd n8n-data                       # local only, git-ignored
+docker compose up -d              # start in the background
+docker compose down               # stop
+docker compose restart            # restart (does NOT re-read .env: see below)
+docker compose up -d --force-recreate   # recreate, so a changed .env or compose file applies
 docker compose logs --tail=50 n8n
+docker compose logs -f n8n        # follow
 ```
+
+n8n is at http://localhost:5678. The export is saved inactive: publish the workflow in n8n to run
+it every 5 hours while Docker is running.
 
 ---
 
-## Output & Monitoring
+## Settings that live outside the workflow file
 
-### Check CSV output
+All in `n8n-data/.env` (no spaces around `=`, no quotes), passed in by `env_file: .env`:
 
-```bash
-# View last 20 jobs
-tail -20 ~/job-hunt/logs/applications.csv
+| Variable | What it is |
+|----------|------------|
+| `Adzuna_App_ID`, `Adzuna_App_Key` | Adzuna keys (names are case-sensitive) |
+| `JOB_FINDER_SHEET_ID` | the id in your Google Sheet's URL |
+| `JOB_FINDER_BLOCKED_COMPANIES` | optional, comma separated company names to skip |
 
-# Count total rows
-wc -l ~/job-hunt/logs/applications.csv
-
-# CA jobs
-grep ",ca," ~/job-hunt/logs/applications.csv | wc -l
-
-# IN jobs
-grep ",in," ~/job-hunt/logs/applications.csv | wc -l
-
-# Open in Numbers/Excel (macOS)
-open ~/job-hunt/logs/applications.csv
-```
+The compose file also needs `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`; n8n blocks `$env` without it.
+After any change: `docker compose up -d --force-recreate`.
 
 ---
 
-## Permissions (macOS / Linux)
-
-If you see “file not writable” or permission errors:
-
-```bash
-cd ~/job-hunt
-sudo chown -R 1000:1000 logs
-sudo chmod 777 logs
-docker compose restart
-```
-
-Verify:
-
-```bash
-ls -la logs/
-# Expect: drwxrwxrwx ... logs
-```
-
-Windows users usually don’t need this.
-
----
-
-## Error → Fix Table
-
-| Error | Quick Fix |
-|-------|-----------|
-| **Cannot connect to Docker daemon** | Start Docker Desktop (Mac/Win) or `sudo systemctl start docker` (Linux). |
-| **Port 5678 already in use** | `sudo lsof -i :5678` → `sudo kill -9 <PID>` then restart Docker. |
-| **Cannot find module 'fs'** | Ensure `NODE_FUNCTION_ALLOW_BUILTIN=fs` is set in `docker-compose.yml` environment and restart. |
-| **File not writable / Forbidden** | Run the permission fix above and ensure `N8N_RESTRICT_FILE_ACCESS_TO=/files` in `docker-compose.yml`. |
-| **Adzuna 401 Unauthorized** | Check `.env` (correct `Adzuna_App_ID` / `Adzuna_App_Key`, no spaces), then `docker compose restart`. |
-| **Adzuna 403 Rate limit** | You hit 250 calls/day; reduce number of searches or increase interval. |
-| **Only 3 jobs every time** | Confirm **Generate Searches → Adzuna Job Finder** connection is direct (no disabled nodes in between). |
-| **Empty results (count: 0)** | Simplify `search_query`, or try a larger city. |
-| **CSV header repeats** | Expected after re-importing workflow (static data reset). Remove extra header rows manually once. |
-| **Duplicate jobs over days** | Ensure “Dedupe Jobs” node is enabled and still wired in the chain. |
-
----
-
-## File Locations
+## Where things are
 
 | Item | Path |
 |------|------|
-| CSV output | `~/job-hunt/logs/applications.csv` |
-| n8n config | `~/job-hunt/n8n-data/docker-compose.yml` |
-| Environment vars | `~/job-hunt/n8n-data/.env` |
-| Workflow JSON (local) | `~/job-hunt/workflow.json` (or wherever you saved it) |
-| n8n internal data | Docker volume `n8n_data` |
-| n8n logs | `docker compose logs n8n` |
+| The workflow | `workflows/job_finder_scrorer_v2/job_finder_scrorer_v2.json` |
+| n8n config and settings | `n8n-data/docker-compose.yml`, `n8n-data/.env` (never commit) |
+| Output | the `job_finder` tab of your Google Sheet (34 columns, see `DETAILS.md`) |
+| Tests and cases | `tests/test_finder_prefilter.py`, `tests/finder_prefilter/` |
+| Pre-change copy of the workflow | `workflows/job_finder_scrorer_v2/backups/` (git-ignored, holds a personal term) |
+| n8n's own data | the Docker volume mounted at `/home/node/.n8n` (`docker volume ls`) |
 
 ---
 
-## Workflow Node Order (Expected)
+## Error to fix
 
-1. **Every 5h (5/day)** – Schedule trigger.
-2. **Generate Searches** – Emits 7 search items (CA/IN).
-3. **Adzuna Job Finder** – Calls Adzuna API (7 calls, 3s apart).
-4. **Extract Top 3 Jobs** – Flattens API results to 21 job items.
-5. **Dedupe Jobs** – Drops jobs seen in last 30 days.
-6. **Filter Valid Jobs** – Keeps Java/C++ backend roles only.
-7. **Build CSV Text** – Creates CSV string with header-once logic.
-8. **Convert to File** – Converts text to binary file.
-9. **Write to Disk** – Appends to `/files/applications.csv`.
-
----
-
-## Expected Items Per Node (Manual Run)
-
-When you click **Execute workflow**:
-
-| Node | Expected items |
-|------|----------------|
-| Generate Searches | 7 |
-| Adzuna Job Finder | 7 (each with `results`) |
-| Extract Top 3 Jobs | 21 |
-| Dedupe Jobs | 3–21 (depends on history) |
-| Filter Valid Jobs | ~8–15 |
-| Build CSV Text | 1 |
-| Convert to File | 1 |
-| Write to Disk | 1 |
-
-If any node shows `0` items unexpectedly, click the previous node and inspect its output.
+| Problem | Fix |
+|---------|-----|
+| Cannot connect to the Docker daemon | Start Docker Desktop (Mac, Windows) or `sudo systemctl start docker` (Linux). |
+| Port 5678 already in use | `lsof -i :5678`, stop what holds it, then `docker compose up -d`. |
+| Env vars denied, or the Adzuna keys are empty | `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` in the compose file, then `--force-recreate`. |
+| Adzuna `401` | Check `Adzuna_App_ID` and `Adzuna_App_Key` in `n8n-data/.env`, then `--force-recreate`. |
+| The Sheets node wants a credential, or cannot find the document | Pick a Google Sheets OAuth2 credential on **Append to job_finder Sheet**; check `JOB_FINDER_SHEET_ID` and that the tab is named `job_finder`. |
+| Values in the wrong columns | The sheet's first row must be exactly the 34 column names in `DETAILS.md`. |
+| Nothing new for days | Dedupe Jobs remembers a posting for 14 days; check the workflow is published. |
+| A search returns nothing | Simplify its `search_query` in **Generate Searches**. |
+| Harness tests are skipped | Install Node, or have the `n8nio/n8n` image available locally (nothing is pulled). |
 
 ---
 
-## API Usage Math
+## The numbers worth remembering
 
-Adzuna free tier: **250 calls/day**.
-
-Current setup:
-
-- 7 searches per run  
-- Every 5 hours → ~5 runs/day  
-- 7 × 5 = **35 calls/day** (safe).
-
-Scaling examples:
-
-- 20 searches × 5 runs = 100 calls/day (safe).  
-- 50 searches × 5 runs = 250 calls/day (max).  
-- 50 searches × 10 runs = 500 calls/day (over limit).
+- 10 searches per run (7 Canada, 3 India), 10 results each from page 1: up to 100 postings per run.
+- `fit_score` 0 to 100: `apply` at 80 or more, `maybe` at 65 or more, otherwise `skip`. Only
+  `apply` and `maybe` rows reach the sheet.
+- Adzuna is called 10 times per run, every 5 hours. Check your Adzuna dashboard for your plan's
+  daily limit before adding searches.
 
 ---
 
-## Filter Quick Tweaks (Filter Valid Jobs node)
+## Change a list safely
 
-### Allow more tech stacks
+The lists are at the top of **Normalize + Filter** (`denyTitleTerms`, `denyTextPhrases`,
+`denyTechTerms`, `backendSignalTerms`, `preferredTitleTerms`) and **Score Jobs**. Terms match as
+whole words, ignoring case, with no stemming, so add plurals yourself.
 
-Inside the filter code:
+1. Edit the list (in n8n and in the exported JSON).
+2. Add a case to `tests/finder_prefilter/cases.json` and run the harness in dump mode (the command is
+   in `DETAILS.md`, section 5).
+3. Read the change, record it in `expect`, never to just pass.
+4. `python3 -m unittest discover -s tests -p "test_finder_prefilter.py" -v`, then
+   `git add <explicit paths>` and `python3 scripts/check_public_data.py --repo-root .`.
+
+Examples:
 
 ```javascript
-const allowTech = [
-  'java', 'spring', 'spring boot', 'kotlin', 'jvm',
-  'c++', 'cpp',
-  'python', 'go', 'golang', 'rust'  // add or remove as needed
-];
+// Role words are judged on the title only
+const denyTitleTerms = ['intern', 'interns', 'junior', 'qa', 'support', /* ... */];
+
+// Technologies are judged on title, description and search query
+const denyTechTerms = ['php', '.net', 'c#', 'cobol', /* ... */];
 ```
 
-### Block specific companies
-
-```javascript
-// Example names only. Keep your real list in the n8n node, not in this public repo.
-const denyCompany = ['acme', 'globex', 'initech', 'hooli'];
-
-if (company && denyCompany.some(c => company.includes(c))) continue;
-```
-
-(Place this after computing `company` and after tech checks.)
-
-### Relax filters temporarily (debugging)
-
-```javascript
-// Temporarily disable deny lists:
-const denyTitle = [];
-const denyTech = [];
-```
-
-Run once to see raw jobs, then tighten again.
+To block a company without writing its name in the file, add it to `JOB_FINDER_BLOCKED_COMPANIES`
+in `n8n-data/.env` and recreate the container.
 
 ---
 
-## Diagnostics
+## Backup and restore
 
-### No jobs in CSV after 24 hours
-
-1. Confirm workflow is **Active** in n8n (Published).
-2. Check logs:
-
-```bash
-docker compose logs n8n | grep "Workflow"
-```
-
-3. Look for errors:
-
-```bash
-docker compose logs n8n | grep -i error
-```
-
-4. Execute workflow manually once and walk through node outputs.
-
-### Too many PHP / frontend roles
-
-Add more to `denyTech`:
-
-```javascript
-const denyTech = [
-  'php', '.net', 'c#', 'cobol', 'micro focus',
-  'javascript', 'typescript', 'react', 'angular', 'vue', 'frontend', 'front-end'
-];
-```
+- The data lives in your Google Sheet; n8n keeps only the workflow and its 14-day memory of seen
+  postings.
+- Back up the workflow: in n8n, download the workflow as JSON. Before committing an export, run the
+  tests and the scan: an export can bring a real sheet id back into the file, and the tests fail on
+  any long id or token.
+- Restore: `docker compose down`, then `docker compose up -d`, then import the JSON in n8n and
+  re-select the Sheets credential. (Removing n8n's Docker volume deletes its data, including the
+  seen-postings memory and saved credentials: only if the volume is corrupt.)
 
 ---
 
-## Performance Benchmarks (for sanity check)
+## When to ask for help
 
-With current settings:
-
-- Execution time: ~30 seconds per run.
-- Jobs logged per run: 8–12.
-- Jobs logged per day: 40–60.
-- Jobs logged per week: 280–420.
-- CSV growth: ~3KB/day (~90KB/month).
-- API calls: 35/day.
-
-If you see very different numbers, inspect filters/dedupe.
-
----
-
-## Backup & Restore
-
-### Backup
-
-```bash
-# In n8n UI: export workflow (Download JSON)
-
-# Backup CSV
-mkdir -p ~/job-hunt/backups
-cp ~/job-hunt/logs/applications.csv ~/job-hunt/backups/applications_$(date +%Y%m%d).csv
-```
-
-### Restore After Breakage
-
-```bash
-# Stop n8n
-cd ~/job-hunt/n8n-data
-docker compose down
-
-# (Optional) remove volume if totally corrupted
-# docker volume rm n8n_data
-
-# Start fresh
-docker compose up -d
-
-# Import workflow JSON in n8n UI
-# Copy backup CSV back to logs if needed
-cp ~/job-hunt/backups/applications_YYYYMMDD.csv ~/job-hunt/logs/applications.csv
-```
-
----
-
-## When to Ask for Help
-
-Ask for help if:
-
-- Same error persists after trying fixes here.
-- Workflow runs but outputs 0 jobs for multiple runs.
-- CSV is full of irrelevant roles even after filter tuning.
-- n8n crashes or refuses to start.
-
-Include when asking:
-
-1. Full error message.
-2. Output of: `docker compose logs --tail=50 n8n`.
-3. Which node fails.
-4. OS + Docker Desktop version.
-
----
-
-## Weekly Success Pattern
-
-- **Week 1:** Setup, test, filter tuning, let it run.
-- **Week 2:** 300+ jobs collected, start applying.
-- **Week 3:** Scale searches and optionally export to Sheets or add scoring.
+Include: the full error, the output of `docker compose logs --tail=50 n8n`, which node failed, and
+your OS and Docker Desktop version. Never paste `.env` contents, keys or your sheet id.
