@@ -1,0 +1,405 @@
+{
+  "name": "Agent 1 - Adzuna Job Finder Scorer v2.1",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "5419168b-26f7-46c0-a24a-07dcbd976d12",
+      "name": "Every 5h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6c311577-621f-4e38-bf9d-cf5be739bab8",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const baseExclude = 'php .net c# cobol';\nconst backendExclude = 'php .net c# cobol qa support';\n\nconst searchConfigs = [\n  { country: 'ca', search_query: 'software engineer remote', what_exclude: baseExclude },\n  { country: 'ca', search_query: 'backend engineer remote', what_exclude: backendExclude },\n  { country: 'ca', search_query: 'senior software engineer remote', what_exclude: backendExclude },\n  { country: 'ca', search_query: 'java backend remote', what_exclude: backendExclude },\n  { country: 'ca', where: 'Toronto', search_query: 'senior backend engineer', what_exclude: backendExclude },\n  { country: 'ca', where: 'Toronto', search_query: 'software engineer ii', what_exclude: baseExclude },\n  { country: 'ca', where: 'Vancouver', search_query: 'senior software engineer backend', what_exclude: backendExclude },\n  { country: 'in', where: 'Hyderabad', search_query: 'senior backend engineer java', what_exclude: backendExclude },\n  { country: 'in', where: 'Hyderabad', search_query: 'staff software engineer backend', what_exclude: backendExclude },\n  { country: 'in', where: 'Bengaluru', search_query: 'senior software engineer backend', what_exclude: backendExclude },\n];\n\nreturn searchConfigs.map(s => ({\n  json: {\n    source: 'adzuna',\n    country: s.country,\n    where: s.where || '',\n    search_query: s.search_query,\n    what_exclude: s.what_exclude,\n    run_ts: new Date().toISOString()\n  }\n}));"
+      },
+      "id": "cdb270ca-01e7-4b83-bb3f-693234293404",
+      "name": "Generate Searches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://api.adzuna.com/v1/api/jobs/' + $json.country + '/search/1' + '?app_id=' + $env.Adzuna_App_ID + '&app_key=' + $env.Adzuna_App_Key + '&results_per_page=10' + '&what=' + encodeURIComponent($json.search_query) + '&what_exclude=' + encodeURIComponent($json.what_exclude) + ($json.where ? '&where=' + encodeURIComponent($json.where) : '') + '&sort_by=date' }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 3000
+            }
+          }
+        }
+      },
+      "id": "c88b7e4b-2b17-4f7e-8a97-17a702cd32bf",
+      "name": "Adzuna Job Finder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {
+          "includeUnpaired": false
+        }
+      },
+      "id": "612187e7-920f-4c49-9908-f6ef55da989c",
+      "name": "Merge Search Metadata",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        720,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\n\n// Matching: a term matches only as a whole word, ignoring case, so 'intern' no longer matches\n// 'internal' and 'java' no longer matches 'javascript'. A hyphen or slash next to the term still\n// counts as a boundary ('Java-based'). Terms that start or end with punctuation ('.net', 'c#')\n// need a boundary only on their letter side. The cases are in tests/finder_prefilter/cases.json.\nconst escapeRe = (s) => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst termCache = new Map();\nfunction hasTerm(text, term) {\n  const t = String(term || '').trim().toLowerCase().replace(/\\s+/g, ' ');\n  if (!t) return false;\n  let re = termCache.get(t);\n  if (!re) {\n    const body = t.split(' ').map(escapeRe).join('\\\\s+');\n    const left = /^[a-z0-9_]/.test(t) ? '(?<![a-z0-9_])' : '';\n    const right = /[a-z0-9_]$/.test(t) ? '(?![a-z0-9_])' : '';\n    re = new RegExp(left + body + right, 'i');\n    termCache.set(t, re);\n  }\n  return re.test(text);\n}\nconst hasAny = (text, terms) => terms.some((t) => hasTerm(text, t));\n\n// Companies to skip. The default list is generic. The owner's own additions come from the\n// environment variable JOB_FINDER_BLOCKED_COMPANIES (comma separated), so no personal name is\n// kept in this file. If n8n blocks env access the variable is simply unavailable.\nconst defaultBlockedCompanies = ['tcs', 'wipro', 'cognizant', 'hcl'];\nlet extraBlockedCompanies = '';\ntry {\n  extraBlockedCompanies = String($env.JOB_FINDER_BLOCKED_COMPANIES || '');\n} catch (e) {\n  extraBlockedCompanies = '';\n}\nconst blockedCompanies = [\n  ...defaultBlockedCompanies,\n  ...extraBlockedCompanies.split(',').map((s) => s.trim()).filter(Boolean)\n];\n\n// Role words are judged on the job title only: in a description they are ordinary words\n// (\"support our customers\", \"mentor junior engineers\", \"partner with QA\").\nconst denyTitleTerms = [\n  'intern', 'interns', 'junior', 'student', 'students', 'coop',\n  'qa', 'tester', 'testers', 'sdet', 'support', 'administrator', 'administrators'\n];\n\n// Phrases that say what kind of posting it is are judged on the whole text.\nconst denyTextPhrases = ['internship', 'internships', 'entry level', 'co-op', 'help desk'];\n\n// Technologies to avoid are judged on the title, the description and the search query.\nconst denyTechTerms = [\n  'php', '.net', 'c#', 'cobol', 'micro focus', 'wordpress', 'drupal',\n  'salesforce', 'servicenow', 'ios', 'android'\n];\n\nconst backendSignalTerms = [\n  'backend', 'backends', 'java', 'spring', 'microservices', 'api', 'apis', 'distributed'\n];\n\nconst remoteTerms = ['remote', 'remotely'];\n\nconst preferredTitleTerms = [\n  'software engineer', 'backend engineer', 'senior software engineer',\n  'senior backend engineer', 'staff software engineer', 'software engineer ii',\n  'lead software engineer', 'principal engineer'\n];\n\nfunction norm(s) {\n  return (s || '').toLowerCase().replace(/\\s+/g, ' ').trim();\n}\n\nfor (const item of items) {\n  const src = item.json;\n\n  const run_ts = src.run_ts || '';\n  const source = src.source || 'adzuna';\n  const country = src.country || '';\n  const where = src.where || '';\n  const search_query = src.search_query || '';\n  const what_exclude = src.what_exclude || '';\n\n  const results = src.results || [];\n\n  for (const r of results) {\n    const title = (r.title || '').trim();\n    const company = (r.company?.display_name || '').trim();\n    const location = (r.location?.display_name || '').trim();\n    const description = (r.description || '').replace(/\\s+/g, ' ').trim();\n\n    const titleLc = norm(title);\n    const descLc = norm(description);\n    const companyLc = norm(company);\n    const locationLc = norm(location);\n    const fullText = `${titleLc} ${descLc} ${norm(search_query)}`;\n\n    const hasPreferredTitle = hasAny(titleLc, preferredTitleTerms);\n    const hasBackendSignal = hasAny(fullText, backendSignalTerms);\n\n    const hasDeny =\n      hasAny(titleLc, denyTitleTerms) ||\n      hasAny(fullText, denyTextPhrases) ||\n      hasAny(fullText, denyTechTerms);\n    const denyCompany = hasAny(companyLc, blockedCompanies);\n\n    const isRemoteHint =\n      hasAny(titleLc, remoteTerms) ||\n      hasAny(descLc, remoteTerms) ||\n      hasAny(locationLc, remoteTerms) ||\n      hasTerm(descLc, 'work from home');\n\n    if (!hasPreferredTitle && !hasBackendSignal) continue;\n    if (hasDeny) continue;\n    if (denyCompany) continue;\n\n    const normalizedLocation = locationLc\n      .replace(/, canada/g, '')\n      .replace(/, india/g, '')\n      .trim();\n\n    const jobKey = [\n      companyLc,\n      titleLc.replace(/[^a-z0-9]+/g, ' ').trim(),\n      normalizedLocation\n    ].join('|');\n\n    out.push({\n      json: {\n        run_ts,\n        source,\n        country,\n        where,\n        search_query,\n        what_exclude,\n        job_id: r.id || '',\n        job_key: jobKey,\n        title,\n        company,\n        location,\n        normalized_location: normalizedLocation,\n        description,\n        created_at_source: r.created || '',\n        job_url: r.redirect_url || '',\n        category: r.category?.label || '',\n        contract_type: r.contract_type || '',\n        contract_time: r.contract_time || '',\n        salary_min: r.salary_min ?? '',\n        salary_max: r.salary_max ?? '',\n        is_remote_hint: isRemoteHint,\n        status: 'new'\n      }\n    });\n  }\n}\n\nreturn out;"
+      },
+      "id": "37fc7620-5bd0-4a14-9aca-f17accfbc6cb",
+      "name": "Normalize + Filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nstaticData.seenJobs ??= {};\n\nconst now = Date.now();\nconst TTL_DAYS = 14;\nconst TTL_MS = TTL_DAYS * 24 * 60 * 60 * 1000;\n\nfor (const [key, ts] of Object.entries(staticData.seenJobs)) {\n  if (!ts || (now - ts) > TTL_MS) {\n    delete staticData.seenJobs[key];\n  }\n}\n\nconst out = [];\n\nfor (const item of items) {\n  const j = item.json;\n  const dedupeKey = (j.job_id && `${j.source || 'adzuna'}|id|${j.job_id}`) || `${j.source || 'adzuna'}|key|${j.job_key}`;\n  if (staticData.seenJobs[dedupeKey]) continue;\n  staticData.seenJobs[dedupeKey] = now;\n  j.dedupe_key = dedupeKey;\n  j.first_seen_ts = new Date(now).toISOString();\n  out.push({ json: j });\n}\n\nreturn out;"
+      },
+      "id": "66302ac6-cb90-4a67-b325-1529a405d737",
+      "name": "Dedupe Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Matching: a term matches only as a whole word, ignoring case, so 'intern' no longer matches\n// 'internal' and 'java' no longer matches 'javascript'. A hyphen or slash next to the term still\n// counts as a boundary ('Java-based'). Terms that start or end with punctuation ('.net', 'c#')\n// need a boundary only on their letter side. The cases are in tests/finder_prefilter/cases.json.\nconst escapeRe = (s) => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst termCache = new Map();\nfunction hasTerm(text, term) {\n  const t = String(term || '').trim().toLowerCase().replace(/\\s+/g, ' ');\n  if (!t) return false;\n  let re = termCache.get(t);\n  if (!re) {\n    const body = t.split(' ').map(escapeRe).join('\\\\s+');\n    const left = /^[a-z0-9_]/.test(t) ? '(?<![a-z0-9_])' : '';\n    const right = /[a-z0-9_]$/.test(t) ? '(?![a-z0-9_])' : '';\n    re = new RegExp(left + body + right, 'i');\n    termCache.set(t, re);\n  }\n  return re.test(text);\n}\nconst hasAny = (text, terms) => terms.some((t) => hasTerm(text, t));\n\n// Companies to skip. The default list is generic. The owner's own additions come from the\n// environment variable JOB_FINDER_BLOCKED_COMPANIES (comma separated), so no personal name is\n// kept in this file. If n8n blocks env access the variable is simply unavailable.\nconst defaultBlockedCompanies = ['tcs', 'wipro', 'cognizant', 'hcl'];\nlet extraBlockedCompanies = '';\ntry {\n  extraBlockedCompanies = String($env.JOB_FINDER_BLOCKED_COMPANIES || '');\n} catch (e) {\n  extraBlockedCompanies = '';\n}\nconst blockedCompanies = [\n  ...defaultBlockedCompanies,\n  ...extraBlockedCompanies.split(',').map((s) => s.trim()).filter(Boolean)\n];\n\nconst preferredCompanies = ['shopify', 'wealthsimple', 'amazon', 'google', 'microsoft', 'phonepe', 'razorpay', 'uber', 'atlassian', 'stripe', 'doordash'];\n\nreturn items.map(item => {\n  const j = item.json;\n  const titleLc = (j.title || '').toLowerCase();\n  const descLc = (j.description || '').toLowerCase();\n  const companyLc = (j.company || '').toLowerCase();\n  const locationLc = (j.location || '').toLowerCase();\n  const text = `${titleLc} ${descLc}`;\n\n  let title_score = 0;\n  if (hasTerm(titleLc, 'staff backend software engineer')) title_score = 32;\n  else if (hasTerm(titleLc, 'senior backend engineer')) title_score = 30;\n  else if (hasTerm(titleLc, 'staff software engineer')) title_score = 28;\n  else if (hasTerm(titleLc, 'senior software engineer')) title_score = 26;\n  else if (hasTerm(titleLc, 'backend engineer')) title_score = 24;\n  else if (hasTerm(titleLc, 'software engineer ii')) title_score = 22;\n  else if (hasTerm(titleLc, 'software engineer')) title_score = 18;\n\n  let skill_score = 0;\n  if (hasTerm(text, 'java')) skill_score += 10;\n  if (hasTerm(text, 'spring')) skill_score += 8;\n  if (hasAny(text, ['backend', 'backends'])) skill_score += 6;\n  if (hasTerm(text, 'microservices')) skill_score += 4;\n  if (hasTerm(text, 'distributed')) skill_score += 3;\n  if (hasAny(text, ['api', 'apis'])) skill_score += 2;\n  if (hasTerm(text, 'kafka')) skill_score += 2;\n  if (hasAny(text, ['sql', 'mysql', 'postgresql', 'sqlite', 'nosql'])) skill_score += 2;\n  if (skill_score > 35) skill_score = 35;\n\n  let location_score = 0;\n  if (j.country === 'ca' && j.is_remote_hint) location_score = 15;\n  else if (hasTerm(locationLc, 'toronto')) location_score = 15;\n  else if (hasTerm(locationLc, 'vancouver')) location_score = 12;\n  else if (hasTerm(locationLc, 'hyderabad')) location_score = 15;\n  else if (hasTerm(locationLc, 'bengaluru')) location_score = 10;\n  else if (hasTerm(locationLc, 'canada')) location_score = 10;\n  else if (hasTerm(locationLc, 'india')) location_score = 8;\n\n  let company_score = 0;\n  if (hasAny(companyLc, preferredCompanies)) company_score = 10;\n\n  let freshness_score = 0;\n  if (j.created_at_source) {\n    const ageHours = (Date.now() - new Date(j.created_at_source).getTime()) / (1000 * 60 * 60);\n    if (ageHours <= 24) freshness_score = 10;\n    else if (ageHours <= 72) freshness_score = 7;\n    else if (ageHours <= 168) freshness_score = 4;\n  }\n\n  // Technologies to avoid are judged on the text; role words ('qa', 'support') on the title only.\n  let penalty_score = 0;\n  if (hasTerm(text, 'php')) penalty_score += 20;\n  if (hasTerm(text, '.net') || hasTerm(text, 'dotnet')) penalty_score += 20;\n  if (hasTerm(text, 'c#')) penalty_score += 20;\n  if (hasTerm(text, 'cobol')) penalty_score += 20;\n  if (hasTerm(titleLc, 'qa')) penalty_score += 10;\n  if (hasTerm(titleLc, 'support')) penalty_score += 10;\n  if (hasAny(companyLc, blockedCompanies)) penalty_score += 15;\n\n  let fit_score = title_score + skill_score + location_score + company_score + freshness_score - penalty_score;\n  fit_score = Math.max(0, Math.min(100, fit_score));\n\n  let decision = 'skip';\n  if (fit_score >= 80) decision = 'apply';\n  else if (fit_score >= 65) decision = 'maybe';\n\n  const reasons = [];\n  if (title_score >= 24) reasons.push('strong title');\n  if (skill_score >= 18) reasons.push('good backend/java match');\n  if (location_score >= 12) reasons.push('good location');\n  if (company_score > 0) reasons.push('preferred company');\n  if (penalty_score > 0) reasons.push('noise penalty applied');\n  if (freshness_score >= 7) reasons.push('recent posting');\n\n  j.title_score = title_score;\n  j.skill_score = skill_score;\n  j.location_score = location_score;\n  j.company_score = company_score;\n  j.freshness_score = freshness_score;\n  j.penalty_score = penalty_score;\n  j.fit_score = fit_score;\n  j.decision = decision;\n  j.decision_reason = reasons.join(', ');\n\n  return { json: j };\n});"
+      },
+      "id": "b727ad43-bbff-4396-a1c7-d5eab38e45cc",
+      "name": "Score Jobs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const j = item.json;\n  const company = (j.company || '').trim();\n  const title = (j.title || '').trim();\n  j.apply_search_url = 'https://www.google.com/search?q=' + encodeURIComponent(`${company} ${title} site:greenhouse.io OR site:lever.co OR site:ashbyhq.com OR site:myworkdayjobs.com OR careers`);\n  return { json: j };\n});"
+      },
+      "id": "c7ab89b3-1041-4ad8-a771-3a3f5f8d8fa2",
+      "name": "Build Apply Search URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c5417414-64b1-476e-a254-50c333f716ab",
+              "leftValue": "={{$json.decision}}",
+              "rightValue": "apply",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "c67c4cad-4cbb-4444-a6aa-77c9cf3be326",
+              "leftValue": "={{$json.decision}}",
+              "rightValue": "maybe",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "4f0c2905-0eae-4b5d-81a1-4c43f792667d",
+      "name": "If Shortlisted",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const j = item.json;\n  return {\n    json: {\n      run_ts: j.run_ts || '',\n      source: j.source || 'adzuna',\n      country: j.country || '',\n      search_query: j.search_query || '',\n      where: j.where || '',\n      job_id: j.job_id || '',\n      job_key: j.job_key || '',\n      dedupe_key: j.dedupe_key || '',\n      title: j.title || '',\n      company: j.company || '',\n      location: j.location || '',\n      normalized_location: j.normalized_location || '',\n      is_remote_hint: j.is_remote_hint ? 'TRUE' : 'FALSE',\n      description: j.description || '',\n      created_at_source: j.created_at_source || '',\n      job_url: j.job_url || '',\n      apply_search_url: j.apply_search_url || '',\n      category: j.category || '',\n      contract_type: j.contract_type || '',\n      contract_time: j.contract_time || '',\n      salary_min: j.salary_min ?? '',\n      salary_max: j.salary_max ?? '',\n      title_score: j.title_score ?? '',\n      skill_score: j.skill_score ?? '',\n      location_score: j.location_score ?? '',\n      company_score: j.company_score ?? '',\n      freshness_score: j.freshness_score ?? '',\n      penalty_score: j.penalty_score ?? '',\n      fit_score: j.fit_score ?? '',\n      decision: j.decision || '',\n      decision_reason: j.decision_reason || '',\n      status: j.status || 'new',\n      first_seen_ts: j.first_seen_ts || '',\n      notes: j.notes || ''\n    }\n  };\n});"
+      },
+      "id": "66012879-341d-461f-9232-e7b7f4917951",
+      "name": "Map Sheets Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.JOB_FINDER_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "job_finder"
+        },
+        "options": {}
+      },
+      "id": "bcebceb1-56fb-42d9-85f9-375d418b4145",
+      "name": "Append to job_finder Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2400,
+        40
+      ],
+      "notes": "Set Google Sheets credentials, and make sure the job_finder tab header row matches the fields from Map Sheets Row."
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.filter(item => ['apply', 'maybe'].includes(item.json.decision)).sort((a, b) => (b.json.fit_score || 0) - (a.json.fit_score || 0)).slice(0, 5);"
+      },
+      "id": "290a53ec-dc36-42a8-a61c-dc3ff9b2d543",
+      "name": "Top 5 Shortlist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = items.map(i => i.json);\nfunction esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }\nconst html = `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222;\"><h2>Top 5 jobs for today</h2><ol>${rows.map(r => `<li style=\"margin-bottom:14px;\"><div><b>${esc(r.title)}</b> at <b>${esc(r.company)}</b></div><div>Score: ${r.fit_score ?? ''} | Decision: ${esc(r.decision)} | Location: ${esc(r.location)}</div><div>Why: ${esc(r.decision_reason)}</div><div><a href=\"${esc(r.job_url)}\" target=\"_blank\">Adzuna link</a> | <a href=\"${esc(r.apply_search_url)}\" target=\"_blank\">Find direct apply</a></div></li>`).join('')}</ol></div>`;\nreturn [{ json: { email_subject: `Top 5 jobs - ${rows.length} shortlisted`, email_html: html, top_count: rows.length } }];"
+      },
+      "id": "f6a3a0da-9f28-4f5c-ab4d-0910388fc60c",
+      "name": "Build Digest HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        260
+      ],
+      "notes": "Connect this to Gmail or Email Send later. For now, inspect the output in executions."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 5h": {
+      "main": [
+        [
+          {
+            "node": "Generate Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Generate Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Searches": {
+      "main": [
+        [
+          {
+            "node": "Adzuna Job Finder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge Search Metadata",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Adzuna Job Finder": {
+      "main": [
+        [
+          {
+            "node": "Merge Search Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Search Metadata": {
+      "main": [
+        [
+          {
+            "node": "Normalize + Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize + Filter": {
+      "main": [
+        [
+          {
+            "node": "Dedupe Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedupe Jobs": {
+      "main": [
+        [
+          {
+            "node": "Score Jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Jobs": {
+      "main": [
+        [
+          {
+            "node": "Build Apply Search URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Apply Search URL": {
+      "main": [
+        [
+          {
+            "node": "If Shortlisted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Top 5 Shortlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Shortlisted": {
+      "main": [
+        [
+          {
+            "node": "Map Sheets Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Map Sheets Row": {
+      "main": [
+        [
+          {
+            "node": "Append to job_finder Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Top 5 Shortlist": {
+      "main": [
+        [
+          {
+            "node": "Build Digest HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "cf0ab48e-6919-4d46-a6d2-1184b07e926e",
+  "meta": {},
+  "tags": []
+}

@@ -1,0 +1,1323 @@
+{
+  "schema": "finder-prefilter-cases-v1",
+  "note": "Synthetic postings only. expect_before is what the original workflow did; expect is what the workflow must do now.",
+  "now": "2026-01-15T12:00:00Z",
+  "blocked_companies_env": "Blocked Example Staffing, Another Example Agency",
+  "defaults": {
+    "search": {
+      "country": "ca",
+      "where": "",
+      "search_query": "software engineer remote",
+      "what_exclude": "php .net c# cobol"
+    },
+    "result": {
+      "id": "job-1",
+      "title": "Software Engineer",
+      "company": "Example Co",
+      "location": "Toronto, Ontario",
+      "description": "Build backend services.",
+      "created": "2026-01-15T06:00:00Z",
+      "redirect_url": "https://example.test/job-1",
+      "category": "IT Jobs",
+      "contract_type": "permanent",
+      "contract_time": "full_time"
+    },
+    "score_item": {
+      "title": "Backend Engineer",
+      "company": "Example Co",
+      "location": "Toronto, Ontario",
+      "description": "Build backend services.",
+      "country": "ca",
+      "is_remote_hint": false,
+      "created_at_source": "2026-01-15T06:00:00Z"
+    }
+  },
+  "normalize_output_keys": [
+    "run_ts",
+    "source",
+    "country",
+    "where",
+    "search_query",
+    "what_exclude",
+    "job_id",
+    "job_key",
+    "title",
+    "company",
+    "location",
+    "normalized_location",
+    "description",
+    "created_at_source",
+    "job_url",
+    "category",
+    "contract_type",
+    "contract_time",
+    "salary_min",
+    "salary_max",
+    "is_remote_hint",
+    "status"
+  ],
+  "sheet_columns": [
+    "run_ts",
+    "source",
+    "country",
+    "search_query",
+    "where",
+    "job_id",
+    "job_key",
+    "dedupe_key",
+    "title",
+    "company",
+    "location",
+    "normalized_location",
+    "is_remote_hint",
+    "description",
+    "created_at_source",
+    "job_url",
+    "apply_search_url",
+    "category",
+    "contract_type",
+    "contract_time",
+    "salary_min",
+    "salary_max",
+    "title_score",
+    "skill_score",
+    "location_score",
+    "company_score",
+    "freshness_score",
+    "penalty_score",
+    "fit_score",
+    "decision",
+    "decision_reason",
+    "status",
+    "first_seen_ts",
+    "notes"
+  ],
+  "cases": [
+    {
+      "id": "internal-is-not-intern",
+      "kind": "pipeline",
+      "why": "'intern' matched inside 'internal' and rejected a normal posting",
+      "description": "Build internal developer tools for backend teams.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "support-our-customers",
+      "kind": "pipeline",
+      "why": "'support' in the description rejected a backend role; role words are judged on the title",
+      "title": "Backend Engineer",
+      "description": "You will support our customers by building APIs.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 8,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 57,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, recent posting"
+      }
+    },
+    {
+      "id": "javascript-is-not-java-in-the-gate",
+      "kind": "pipeline",
+      "why": "'java' matched inside 'javascript' and let a front-end role through",
+      "title": "Frontend Developer",
+      "description": "Build interfaces in JavaScript and TypeScript.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 0,
+        "skill_score": 10,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 35,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "javascript-does-not-score-as-java",
+      "kind": "pipeline",
+      "why": "'java' matched inside 'javascript' and added 10 skill points",
+      "description": "Build interfaces in JavaScript.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 10,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 53,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 0,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 43,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "api-inside-capital",
+      "kind": "pipeline",
+      "why": "'api' matched inside 'capital' and let an unrelated role through",
+      "title": "Account Manager",
+      "description": "Manage capital accounts for clients.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 0,
+        "skill_score": 2,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 27,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "spring-inside-springfield",
+      "kind": "pipeline",
+      "why": "'spring' matched inside 'springfield'",
+      "title": "Application Developer",
+      "description": "Work with teams in Springfield.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 0,
+        "skill_score": 8,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 33,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "ios-inside-scenarios",
+      "kind": "pipeline",
+      "why": "'ios' matched inside 'scenarios' and rejected a normal posting",
+      "description": "Model user scenarios for backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "qa-inside-qatar",
+      "kind": "pipeline",
+      "why": "'qa' matched inside 'qatar' and rejected a normal posting",
+      "description": "Offices in Doha, Qatar. Build backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "coop-inside-cooperate",
+      "kind": "pipeline",
+      "why": "'coop' matched inside 'cooperate' and rejected a normal posting",
+      "description": "Cooperate with product teams on backend work.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "junior-in-the-description-of-a-senior-role",
+      "kind": "pipeline",
+      "why": "'junior' in 'mentor junior engineers' rejected a senior role",
+      "title": "Senior Backend Engineer",
+      "description": "Mentor junior engineers on distributed systems.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 30,
+        "skill_score": 9,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 64,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, recent posting"
+      }
+    },
+    {
+      "id": "qa-as-prose-in-the-description",
+      "kind": "pipeline",
+      "why": "'qa' in 'partner with QA' rejected a senior role",
+      "title": "Senior Software Engineer",
+      "description": "Partner with QA on backend releases.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 26,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 57,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, recent posting"
+      }
+    },
+    {
+      "id": "net-inside-network",
+      "kind": "pipeline",
+      "why": "'.net' matched inside '.network' and rejected a normal posting",
+      "description": "Operate the corp.network backend.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "software-engineering-manager-is-not-software-engineer",
+      "kind": "pipeline",
+      "why": "'software engineer' matched inside 'software engineering manager' and earned the engineer title score",
+      "title": "Software Engineering Manager",
+      "description": "Lead backend teams.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 0,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 31,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "company-term-inside-a-longer-name",
+      "kind": "pipeline",
+      "why": "'tcs' matched inside an unrelated company name",
+      "company": "Hightcs Labs",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "india-inside-indiana",
+      "kind": "pipeline",
+      "why": "'india' matched inside 'indiana' and added location points",
+      "location": "Indianapolis, Indiana",
+      "search": {
+        "country": "in"
+      },
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 8,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 42,
+        "decision": "skip",
+        "decision_reason": "recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 0,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 34,
+        "decision": "skip",
+        "decision_reason": "recent posting"
+      }
+    },
+    {
+      "id": "sql-variants-still-count",
+      "kind": "pipeline",
+      "why": "whole-word 'sql' must not lose PostgreSQL and MySQL",
+      "description": "PostgreSQL and MySQL for backend services.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 8,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 51,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 8,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 51,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "plural-apis-still-counts",
+      "kind": "pipeline",
+      "why": "whole-word 'api' must still accept 'APIs'",
+      "title": "Platform Developer",
+      "description": "Design REST APIs.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 0,
+        "skill_score": 2,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 27,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 0,
+        "skill_score": 2,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 27,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "java-based-still-counts",
+      "kind": "pipeline",
+      "why": "a hyphen after the term must not hide it ('Java-based')",
+      "description": "Java-based backend services.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 16,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 59,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 16,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 59,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "remotely-still-a-remote-hint",
+      "kind": "pipeline",
+      "why": "'remotely' must still count as a remote hint",
+      "location": "Canada",
+      "description": "Work remotely across Canada. Backend services.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": true,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": true,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "intern-in-the-title",
+      "kind": "pipeline",
+      "why": "a real internship title",
+      "title": "Software Engineer Intern",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "internship-in-the-description",
+      "kind": "pipeline",
+      "why": "an internship described in the text",
+      "description": "This internship lasts 12 weeks. Build backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "junior-in-the-title",
+      "kind": "pipeline",
+      "why": "a real junior title",
+      "title": "Junior Backend Engineer",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "support-in-the-title",
+      "kind": "pipeline",
+      "why": "a real support role",
+      "title": "Technical Support Engineer",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "qa-in-the-title",
+      "kind": "pipeline",
+      "why": "a real QA role",
+      "title": "QA Engineer",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "entry-level-in-the-description",
+      "kind": "pipeline",
+      "why": "an entry level role described in the text",
+      "description": "This is an entry level role building backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "administrator-in-the-title",
+      "kind": "pipeline",
+      "why": "a real administrator role",
+      "title": "System Administrator",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "ios-in-the-title",
+      "kind": "pipeline",
+      "why": "a real iOS role",
+      "title": "iOS Engineer",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "asp-net-in-the-description",
+      "kind": "pipeline",
+      "why": "ASP.NET still matches '.net'",
+      "description": "ASP.NET services and backend APIs.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "csharp-in-the-description",
+      "kind": "pipeline",
+      "why": "C# still matches",
+      "description": "C# backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "php-in-the-description",
+      "kind": "pipeline",
+      "why": "PHP still matches",
+      "description": "PHP backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "cobol-in-the-description",
+      "kind": "pipeline",
+      "why": "COBOL still matches",
+      "description": "COBOL batch backend.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "company-tcs",
+      "kind": "pipeline",
+      "why": "default deny list: TCS",
+      "company": "TCS",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "company-wipro",
+      "kind": "pipeline",
+      "why": "default deny list: Wipro",
+      "company": "Wipro Limited",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "company-hcl",
+      "kind": "pipeline",
+      "why": "default deny list: HCL",
+      "company": "HCL Technologies",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "company-cognizant",
+      "kind": "pipeline",
+      "why": "default deny list: Cognizant",
+      "company": "Cognizant Technology Solutions",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "search-query-counts-as-a-backend-signal",
+      "kind": "pipeline",
+      "why": "the query text is part of the searched text, so a backend query lets any title through (logged, not changed)",
+      "title": "Data Analyst",
+      "description": "Build dashboards.",
+      "search": {
+        "search_query": "backend engineer remote"
+      },
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 0,
+        "skill_score": 0,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 25,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 0,
+        "skill_score": 0,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 25,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "blocked-company-from-the-environment",
+      "kind": "pipeline",
+      "why": "a company named in JOB_FINDER_BLOCKED_COMPANIES is rejected",
+      "company": "Blocked Example Staffing",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "second-entry-of-the-environment-list",
+      "kind": "pipeline",
+      "why": "every entry of the comma-separated list counts, with spaces trimmed",
+      "company": "Another Example Agency Inc",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "blocked-company-is-matched-as-a-whole-word",
+      "kind": "pipeline",
+      "why": "a longer name that merely starts with a blocked name is kept",
+      "company": "Blocked Example Staffingly Ltd",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "environment-variable-missing",
+      "kind": "pipeline",
+      "why": "without the variable only the default list applies",
+      "company": "Blocked Example Staffing",
+      "env": "missing",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "default-list-survives-a-missing-variable",
+      "kind": "pipeline",
+      "why": "the default deny list still applies without the variable",
+      "company": "TCS",
+      "env": "missing",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "environment-access-blocked",
+      "kind": "pipeline",
+      "why": "if n8n blocks env access the node must not crash; the list is simply unavailable",
+      "company": "Blocked Example Staffing",
+      "env": "blocked",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 18,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 49,
+        "decision": "skip",
+        "decision_reason": "good location, recent posting"
+      }
+    },
+    {
+      "id": "default-list-survives-blocked-environment-access",
+      "kind": "pipeline",
+      "why": "the default deny list still applies when env access throws",
+      "company": "TCS",
+      "env": "blocked",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "score-support-in-prose-is-not-a-penalty",
+      "kind": "score",
+      "why": "'support' in the description took 10 points off",
+      "item": {
+        "description": "Support our customers with backend services."
+      },
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 10,
+        "fit_score": 45,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 55,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, recent posting"
+      }
+    },
+    {
+      "id": "score-qa-in-prose-is-not-a-penalty",
+      "kind": "score",
+      "why": "'qa' in the description took 10 points off",
+      "item": {
+        "description": "Work with QA on backend releases."
+      },
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 10,
+        "fit_score": 45,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 55,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, recent posting"
+      }
+    },
+    {
+      "id": "score-php-penalty",
+      "kind": "score",
+      "why": "PHP still takes 20 points off",
+      "item": {
+        "description": "Some PHP and backend services."
+      },
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 20,
+        "fit_score": 35,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 20,
+        "fit_score": 35,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      }
+    },
+    {
+      "id": "score-dotnet-penalty",
+      "kind": "score",
+      "why": "ASP.NET still takes 20 points off",
+      "item": {
+        "description": "ASP.NET backend."
+      },
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 20,
+        "fit_score": 35,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 20,
+        "fit_score": 35,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      }
+    },
+    {
+      "id": "score-company-penalty-default-list",
+      "kind": "score",
+      "why": "TCS still takes 15 points off",
+      "item": {
+        "company": "TCS"
+      },
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 15,
+        "fit_score": 40,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 15,
+        "fit_score": 40,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      }
+    },
+    {
+      "id": "score-company-penalty-from-the-environment",
+      "kind": "score",
+      "why": "a blocked company from the environment takes 15 points off",
+      "item": {
+        "company": "Blocked Example Staffing"
+      },
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 55,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 24,
+        "skill_score": 6,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 15,
+        "fit_score": 40,
+        "decision": "skip",
+        "decision_reason": "strong title, good location, noise penalty applied, recent posting"
+      }
+    },
+    {
+      "id": "interns-plural-in-the-title",
+      "kind": "pipeline",
+      "why": "'interns' in the title is still rejected once matching is whole-word",
+      "title": "Software Engineering Interns",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "students-plural-in-the-title",
+      "kind": "pipeline",
+      "why": "'students' in the title is still rejected",
+      "title": "Students: Backend Developer",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "coop-hyphenated-in-the-description",
+      "kind": "pipeline",
+      "why": "a co-op term described in the text",
+      "description": "This co-op term runs 4 months. Build backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "android-in-the-description",
+      "kind": "pipeline",
+      "why": "Android still matches",
+      "description": "Android and backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "salesforce-in-the-description",
+      "kind": "pipeline",
+      "why": "Salesforce still matches",
+      "description": "Salesforce integrations and backend services.",
+      "expect_before": {
+        "kept": false
+      },
+      "expect": {
+        "kept": false
+      }
+    },
+    {
+      "id": "strong-posting-is-still-apply",
+      "kind": "pipeline",
+      "why": "thresholds: a strong posting still scores apply",
+      "title": "Senior Backend Engineer",
+      "description": "Java, Spring Boot, microservices, distributed systems, REST APIs, Kafka and SQL.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 30,
+        "skill_score": 35,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 90,
+        "decision": "apply",
+        "decision_reason": "strong title, good backend/java match, good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 30,
+        "skill_score": 35,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 90,
+        "decision": "apply",
+        "decision_reason": "strong title, good backend/java match, good location, recent posting"
+      }
+    },
+    {
+      "id": "decent-posting-is-still-maybe",
+      "kind": "pipeline",
+      "why": "thresholds: a decent posting still scores maybe",
+      "title": "Senior Software Engineer",
+      "description": "Java backend services.",
+      "expect_before": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 26,
+        "skill_score": 16,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 67,
+        "decision": "maybe",
+        "decision_reason": "strong title, good location, recent posting"
+      },
+      "expect": {
+        "kept": true,
+        "is_remote_hint": false,
+        "title_score": 26,
+        "skill_score": 16,
+        "location_score": 15,
+        "company_score": 0,
+        "freshness_score": 10,
+        "penalty_score": 0,
+        "fit_score": 67,
+        "decision": "maybe",
+        "decision_reason": "strong title, good location, recent posting"
+      }
+    }
+  ]
+}
