@@ -12,8 +12,9 @@ a free-text resume). `tailor_resume.py` now runs on the shared toolkit (`job_hun
 
 Shipped and tested offline with fake providers. The tailoring code has **never made a live model
 call**, so two things are unverified: that the prompt cache is actually hit, and how often the
-checker rejects a truthful paraphrase. `scripts/eval_tailoring.py` is the planned way to measure
-the second one on synthetic data (see `QUICK_REFERENCE.md`).
+checker rejects a truthful paraphrase. `scripts/eval_tailoring.py` is the offline-tested harness for
+measuring the second one on synthetic data; its live sweep has not been run (see
+`QUICK_REFERENCE.md`).
 
 ## Public showcase boundary
 
