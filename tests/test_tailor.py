@@ -54,7 +54,7 @@ STORE = fx.loads(fx.dumps(fx.to_document(PARSED, {"master_resume.md": RESUME, "p
 # The cached prefix for the synthetic facts. If this fails, the bytes the model reads changed:
 # that is sometimes the point (a rules edit), but it also means every cached prefix is rewritten
 # at the cache-write price, so update the pin on purpose and read the diff first.
-PINNED_PREFIX_SHA256 = "ba03940ab8f107210f72e8bff5c3f61e55f694e949ddfc1de52c5b4a450ca948"
+PINNED_PREFIX_SHA256 = "5c91dc6622ffbe18faea31d72c46e5b1d11158672de63036a098dcc5d4edbda7"
 
 
 def fid(fragment):
@@ -69,6 +69,7 @@ INGEST = fid("Built FastAPI")
 SAVED = fid("Saved $50K")
 LAG = fid("Cut consumer lag")
 RAFT = fid("Implemented Raft")
+TIDEWATER = fid("Wrote Python scripts to automate nightly report generation")
 SUMMARY_FACT = fid("Backend engineer with 8+ years")
 
 
@@ -93,6 +94,16 @@ def bad():
     """Valid structure, but one figure the facts do not state."""
     output = good()
     output["experience_bullets"][1]["bullet_text"] = "Cut p99 latency from 480 ms to 65 ms across 18 services by rewriting hot paths in Go."
+    return output
+
+
+def spread():
+    """The whole employment history: every job gets bullets (good() leaves the internship out)."""
+    output = good()
+    output["experience_bullets"] += [
+        bullet("Saved $50K per year by retiring unused cloud resources.", SAVED),
+        bullet("Wrote Python scripts to automate nightly report generation.", TIDEWATER),
+    ]
     return output
 
 
@@ -219,6 +230,16 @@ class PromptTests(unittest.TestCase):
     def test_rules_name_every_section_and_every_contract_field(self):
         for word in ("experience", "projects", "inventory", "education", "cited_fact_ids", *TAILORED_CONTRACT.fields):
             self.assertIn(word, RULES)
+
+    def test_the_rules_ask_for_bullets_across_every_relevant_job_and_keep_the_limits(self):
+        # With "use only the entries that help", the first live runs put all six bullets under one
+        # job and the other two jobs vanished from the rendered resume.
+        self.assertIn("spread the experience bullets across every experience entry that is relevant", RULES)
+        self.assertIn("Write at least 1 bullet for each such entry", RULES)
+        self.assertIn("only when it has no relevance at all to the posting or has no facts that support a bullet", RULES)
+        self.assertIn("never stretch a fact or borrow the posting's words", RULES)  # no padding to fill a job
+        self.assertNotIn("use only the entries that help", RULES)
+        self.assertIn("at most 6 bullets per job and at most 3 project bullets", RULES)  # the eval parses these
 
     def test_the_task_is_constant_text(self):
         self.assertNotIn("{", TASK)
@@ -364,6 +385,22 @@ class RenderTests(unittest.TestCase):
         omitted = [next(e.name for e in STORE.entries if e.id == entry_id) for entry_id in layout.omitted_jobs]
         self.assertEqual(omitted, ["Tidewater Labs \u2014 Intern"])
 
+    def test_bullets_spread_over_every_job_keep_the_whole_history_in_source_order(self):
+        output = spread()
+        output["experience_bullets"].reverse()  # the internship first, the newest job last
+        layout = build_layout(output, STORE)
+        self.assertEqual(layout.omitted_jobs, ())
+        names = [
+            "Northwind Systems \u2014 Senior Backend Engineer",
+            "Harbor Analytics \u2014 Software Engineer",
+            "Tidewater Labs \u2014 Intern",
+        ]
+        self.assertEqual([(section.entry.name, len(section.bullets)) for section in layout.jobs], list(zip(names, [2, 2, 1])))
+        lines = self.render(output).splitlines()
+        positions = [lines.index(f"### {name}") for name in names]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("Sampletown, EX | Jun 2017 - Aug 2017", lines)
+
     def test_text_is_flattened_to_single_lines_without_leading_markers(self):
         self.assertEqual(clean_line("  - ## Cut  latency\n  by half "), "Cut latency by half")
         self.assertEqual(clean_line("#1 ranked service"), "#1 ranked service")  # not a heading
@@ -411,6 +448,19 @@ class FlowTests(ToolkitCase):
         self.assertIn("Senior Backend Engineer", request.user_prompt)
         self.assertIn(TASK, request.system_prompt)
         self.assertEqual(request.schema_name, "tailored_resume")
+
+    def test_an_answer_that_covers_every_job_places_all_of_them_and_the_model_is_sent_the_rule(self):
+        # The rule is only text until a model follows it, but everything after the model must cope
+        # with a full history: the checker accepts it, the renderer places every job, and nothing
+        # is reported as left out.
+        result = self.run_tailor({"std-model": [json.dumps(spread())]})
+        self.assertEqual(self.provider.calls, ["std-model"])
+        self.assertEqual(result.layout.omitted_jobs, ())
+        self.assertEqual([len(section.bullets) for section in result.layout.jobs], [2, 2, 1])
+        self.assertIn("### Tidewater Labs \u2014 Intern", result.markdown)
+        self.assertIn("spread the experience bullets across every experience entry", self.provider.requests[0].static_system)
+        placed = json.loads(json.dumps(result.provenance()))["placed"]
+        self.assertEqual((len(placed["jobs"]), placed["jobs_without_bullets"]), (3, []))
 
     def test_the_prefix_is_identical_for_two_different_jobs(self):
         toolkit = self.build({"std-model": [json.dumps(good()), json.dumps(good())]})
