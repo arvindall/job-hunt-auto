@@ -54,19 +54,71 @@ terminal gets paths and counts, not the resume; add `--print` to see it.
 
 Exit codes: 0 done, 1 error or no acceptable output, 2 bad usage, 3 skipped by the local gate.
 
-## When something looks wrong, look at three things
+## When something looks wrong, look at three boundaries
 
-1. The input: `private/facts.json` (or the prompt file from `--write-prompt`).
-2. The model's JSON: `model_output` in the run's `.json`.
-3. The verdict: the violation codes in the error line (`number_not_in_cited_facts`,
-   `technology_not_in_facts`, `citations_span_entries`, ...). If the model's JSON is truthful and a
-   code still fired, the checker rule is too strict; if the JSON is wrong, adjust the prompt.
+1. **Input:** `private/facts.json`, the file from `--write-prompt`, and `fact_sources`, `prefix` and
+   `fit` in the run's `.json`. Source files that changed since the facts were built stop the run
+   before any model call.
+2. **Model and contract:** `model_output`, `attempts` and `earlier_check_codes` in the `.json`, and on
+   a failure the check codes in the error line (`number_not_in_cited_facts`,
+   `technology_not_in_facts`, `citations_span_entries`, ...). A response with extra fields (an
+   employer, a role, a date range) is rejected by the toolkit's contract check before the fact
+   checker runs. If the model's JSON is truthful and a code still fired, the checker rule is too
+   strict; if the JSON is wrong, adjust the prompt.
+3. **Placement and rendering:** `placed` in the `.json` (the entry each bullet went under, plus
+   `jobs_without_bullets`) and the `.md`. Headings and dates are copied from your own entries, so a
+   wrong one means a wrong source file: fix it and rebuild the facts.
+
+A failed run writes no `.json` and keeps no model text, by design: the error line has the codes.
+`DETAILS.md` section 3 explains each boundary and section 4 lists every check code.
 
 Run one module's tests instead of all of them:
 
 ```bash
 python3 -m unittest discover -s tests -p "test_tailor.py" -v
 ```
+
+## Compare model tiers (Step 2.7)
+
+Run from the repository root. The first command is free; the second spends money.
+
+```bash
+python3 scripts/eval_tailoring.py                           # dry run: offline checks, cost per configuration, a suggested cap
+python3 scripts/eval_tailoring.py --configs opus-5.5-medium # only some configurations
+python3 scripts/eval_tailoring.py --live --max-spend 3.00   # SPENDS MONEY: needs your explicit decision
+```
+
+- A configuration is a tier plus an effort level (`sonnet-5.5-medium`, `sonnet-5.5-high`,
+  `opus-5.5-medium`). Each runs alone on 12 synthetic jobs, with no escalation or fallback model.
+- `--max-spend USD` is required with `--live` and has no default, so `--live` alone cannot spend. It
+  is a hard cap: before every job the script sums the ledgers and starts the job only if everything
+  spent so far plus that job's worst case fits under the cap. An unknown price counts as unlimited
+  spend, and a model without a price entry refuses `--live`. The dry run prints a suggested cap.
+- A sweep the cap stops early is marked INCOMPLETE, selects no winner, and names the configurations
+  it never started. Re-run with a higher cap or fewer `--configs`; never loosen a threshold.
+- A live run writes `reports/step2_7_tier_eval.md` (fixture ids, counts and costs only) and one
+  ledger per configuration under `logs/eval_step2_7/<run>/`. The dry run writes neither.
+- The pass thresholds (including a mean cost ceiling of $0.12 per passing resume) are pinned in
+  `tailoring/tailor_eval.py` and `tests/test_tailoring_eval.py`.
+  `--refresh-golden-facts` rebuilds `tests/fixtures/tailoring_golden/facts.golden.json` after a
+  parser or fixture change.
+
+## Scan before you commit
+
+```bash
+python3 scripts/check_public_data.py --repo-root .   # tracked files only, so `git add` new files first
+git config core.hooksPath .githooks                  # run the scan before every commit (once per clone)
+```
+
+Besides emails, phone numbers and credential shapes, the scan checks personal terms (your name, past
+employers) from a git-ignored `public-scrub-terms.local.txt` in the repository root, one per line;
+blank lines and `#` comments are skipped.
+
+- A plain line matches anywhere, even inside a longer word, so a short term causes false alarms.
+- Write such a term as `word:<term>` to match it only as a whole word, in any case.
+- A finding names a term by its number in the file, never by its text.
+- The scan fails if the terms file is tracked, and warns when no term is configured, because then
+  names and employers are not checked.
 
 ## Notes
 

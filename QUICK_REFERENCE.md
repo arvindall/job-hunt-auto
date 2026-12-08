@@ -2,6 +2,12 @@
 
 This file is the “cheat sheet” for your n8n + Adzuna pipeline.
 
+> **CSV-era cheat sheet, kept until Step 2.8.** It describes the first version of the job finder
+> (nodes that build and append `applications.csv`). The finder in use now writes to Google Sheets and
+> its prefilter is being reworked, so node names, item counts and output paths here are out of date.
+> The Docker and n8n start, stop and permission fixes below still apply. For resume tailoring see
+> `resume-tailoring/QUICK_REFERENCE.md`.
+
 ---
 
 ## Core Commands

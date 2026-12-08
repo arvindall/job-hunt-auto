@@ -1,6 +1,89 @@
-# Automated Job Search Pipeline - Complete Setup Guide
+# job-hunt
 
-> Budget 45–60 minutes for first-time setup.
+A personal job-search toolkit, built local-first: plain Python filters, scores and checks, and a
+language model is used only where wording is needed. Everything is tested offline with fake
+providers (no network, no keys). The repository is public, so it holds code, synthetic fixtures
+and templates only; real resume data lives in ignored local files.
+
+Labels used below. **Shipped**: the code and its tests are in this repository. **Exists locally**:
+a working file the owner uses that is not committed here. **Planned**: designed, not built.
+
+## What is shipped
+
+- **Shared LLM toolkit** (`job_hunt_llm/`). Model tiers with escalation and fallback, JSON
+  contracts with validators and bounded retries, input guards, a content-hash cache, a
+  content-free cost ledger and a price table. Smoke-tested live once on synthetic text; the
+  escalation and fallback models have never been called live.
+- **Job-record extraction** (`tailoring/job_record.py`). Turns a posting into a validated record
+  on the cheap tier. Every extracted skill must literally appear in the posting, and the text is
+  cleaned (markup, look-alike characters, prompt-delimiter spellings) before it reaches a prompt.
+  Its accuracy thresholds are pinned (`tailoring/job_record_eval.py`) but the live evaluation has
+  not been run.
+- **Fact inventory** (`tailoring/facts.py`, `scripts/build_fact_inventory.py`). Parses the owner's
+  master resume and project inventory into atomic facts with stable content-hash ids. Nothing else
+  counts as evidence.
+- **Fit scoring** (`tailoring/skills.py`, `tailoring/resume_fit.py`). Deterministic and
+  boundary-aware ("Java" is not "JavaScript"; "react to incidents" is not React). Hard
+  constraints (work authorization per country, work mode, seniority, blocklists) are flags beside
+  the score, and there is no score when the data is insufficient. The score weights are starting
+  values, not calibrated on real postings.
+- **Resume tailoring** (`tailoring/tailor*.py`, `resume-tailoring/tailor_resume.py`). A dry run by
+  default, and a job that fails the local gate gets no tailoring call. The model picks and words
+  bullets that cite fact ids, the checker verifies them, and plain code builds the resume.
+  **It has never made a live model call**, so the prompt-cache saving is designed and unit-tested
+  but unverified.
+- **Fact checker** (`tailoring/fact_checker.py`). See the limits below.
+- **Tier evaluation** (`tailoring/tailor_eval.py`, `scripts/eval_tailoring.py`). A 12-job synthetic
+  golden set plus one injection fixture, with thresholds pinned in code and in a test before any
+  live run. `--live` requires `--max-spend`, a hard cap enforced before every job. The live sweep
+  has not been run.
+- **Privacy scan and pre-commit hook** (`scripts/check_public_data.py`, `.githooks/`). Emails,
+  phone numbers, credential shapes and the owner's personal terms.
+
+## Exists locally, not committed here
+
+- **Job finder** (n8n). A workflow that searches Adzuna, filters and scores with plain code (no
+  model cost) and writes to Google Sheets. Known issue: its prefilter matches substrings, so
+  `java` also matches `javascript`.
+- **LeetCode practice loop and interview logging** (n8n webhooks, emailer, solution reviewer).
+  The reviewer's model call still returns free-form HTML, with no schema, validator or retry.
+
+## Planned, not built
+
+- A finder prefilter with whole-word matching, covered by fixtures (Step 2.8).
+- LeetCode loop hardening: a JSON review contract rendered to HTML locally, a webhook shared
+  secret and rate limit, delimited inputs with an injection test set, and progress analytics.
+- Local retrieval over review history and interview stories (Chroma with local embeddings and a
+  calibrated abstention threshold), and spaced-repetition problem selection.
+- An interview-prep command that answers only from retrieved facts, with citations.
+- Larger labelled evaluation sets for every task.
+
+## What the fact checker does and does not guarantee
+
+It does:
+
+- Require each bullet to cite fact ids from exactly one job (or one project), and require every
+  number in the bullet to appear in the cited facts (`10K` equals `10,000`; `4.5M` is not `4.5B`).
+- Reject technologies, organisations, years, links and markup that the facts do not support.
+- Leave headings to plain code. The model never writes an employer, role, project name, date or
+  education line: the renderer copies them from the entries the bullets cite, so those are correct
+  by construction rather than by checking.
+
+It does not, and this is not a "zero hallucination" claim:
+
+- It only compares claims with the facts file, which is only as good as the resume and project
+  notes it was built from.
+- Verbatim text is the easy case. The false-positive rate on a model's paraphrases is unknown until
+  a live run.
+- A bare year-like number ("2000 users") is read as a year, and a number right after a technology
+  name ("Redis 10") is read as a version.
+- A technology the checker has never heard of is caught only if the posting names it, it is in the
+  built-in list, or it looks like one (CamelCase, letters with digits).
+- Technologies are checked against the whole inventory, so one from another job passes. The
+  summary and skills line are checked against all facts, not one entry.
+- The organisation check is a heuristic.
+- It cannot judge relevance or tone, or whether a true bullet is a good choice. Read every output
+  before it goes anywhere.
 
 ## Public showcase boundary
 
@@ -56,6 +139,35 @@ To run the same scan automatically before each commit:
 ```bash
 git config core.hooksPath .githooks
 ```
+
+Besides emails, phone numbers and credential shapes, the scan checks the owner's personal terms
+(a name, past employers) read from a git-ignored `public-scrub-terms.local.txt`, one per line. A
+plain line matches anywhere; write a short term as `word:<term>` to match it only as a whole word.
+Findings name a term by its number, never by its text. Details: `resume-tailoring/QUICK_REFERENCE.md`.
+
+## Try it (none of this spends money)
+
+```bash
+python3 -m unittest discover -s tests            # the whole suite, offline
+python3 scripts/build_fact_inventory.py          # facts from your two source files
+(cd resume-tailoring && python3 tailor_resume.py)   # dry run: sizes, hash, local fit, cost estimate
+python3 scripts/eval_tailoring.py                # offline checks and cost estimate for the tier comparison
+```
+
+Anything with `--live` calls a paid model and needs an explicit decision; the tier evaluation also
+needs `--max-spend`. See `resume-tailoring/QUICK_REFERENCE.md`.
+
+---
+
+# Job finder setup guide (older, CSV-based)
+
+> **Older guide, kept until Step 2.8.** Everything below describes the first version of the job
+> finder, which appended to `applications.csv` from a `workflow.json` template that is not part of
+> this repository. The finder in use now writes to Google Sheets and its prefilter is being
+> reworked, so node names, item counts and output paths below are out of date. The Docker, `.env`
+> and n8n start-up steps may still help you get n8n running.
+>
+> Budget 45–60 minutes for first-time setup.
 
 ## 1. What You're Building
 
@@ -114,13 +226,13 @@ services:
       - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false
       - NODE_FUNCTION_ALLOW_BUILTIN=fs
     volumes:
-      - n8n_/home/node/.n8n
+      - n8n_data:/home/node/.n8n
       - ../logs:/files
     env_file:
       - .env
 
 volumes:
-  n8n_
+  n8n_data:
     driver: local
 ```
 

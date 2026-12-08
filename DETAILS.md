@@ -2,6 +2,11 @@
 
 This is the comprehensive version with every step explained.
 
+> **CSV-era guide, kept until Step 2.8.** This describes the first version of the job finder, which
+> appended to `applications.csv`. The finder in use now writes to Google Sheets and its prefilter is
+> being reworked, so node names, item counts and output paths below are out of date. For resume
+> tailoring see `resume-tailoring/README.md`; for the project's rules and current status, `AGENTS.md`.
+
 For quick steps, see the main `README.md`.  
 For instant fixes, see `QUICK_REFERENCE.md`.
 
@@ -177,13 +182,13 @@ services:
       - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false
       - NODE_FUNCTION_ALLOW_BUILTIN=fs
     volumes:
-      - n8n_/home/node/.n8n
+      - n8n_data:/home/node/.n8n
       - ../logs:/files
     env_file:
       - .env
 
 volumes:
-  n8n_
+  n8n_data:
     driver: local
 ```
 
