@@ -13,10 +13,15 @@ a free-text resume). `tailor_resume.py` now runs on the shared toolkit (`job_hun
 Shipped and tested offline with fake providers, and used live in four runs by the owner (two
 pairs, standard tier, about $0.09 in total). Those runs showed that the prompt cache is hit (the first
 call of a pair writes the prefix, the second reads it at the cache-read price) and that, once prompt
-rule 6 asked for it, the model places bullets under every relevant job. Still unmeasured: how often
-the checker rejects a truthful paraphrase, and how the tiers compare. `scripts/eval_tailoring.py` is
-the offline-tested harness for that, on synthetic data; its live sweep has not been run (see
-`QUICK_REFERENCE.md`).
+rule 6 asked for it, the model places bullets under every relevant job. The tier sweeps
+(`scripts/eval_tailoring.py` on 12 synthetic jobs: 36 calls for $0.67, then 24 calls for $0.25)
+found that the checker accepted every first answer (60 of 60). In the first sweep only Opus met
+every pinned threshold, because Sonnet's summary was one word under the 35-word minimum on one job
+per configuration; after prompt rule 7 stated the word range, both Sonnet efforts met them all, at
+about $0.010 a resume against $0.036 for Opus. By the pinned rule the winner is Sonnet at high
+effort, though medium is equal on every metric and slightly cheaper like for like (see
+`DETAILS.md`, sections 7 and 8). Still unmeasured: results on real resumes beyond two jobs, and
+the strong-tier escalation path.
 
 ## Public showcase boundary
 

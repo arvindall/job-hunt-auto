@@ -153,14 +153,51 @@ synthetic golden set, each configuration alone with no escalation or fallback mo
 thresholds pinned in `tailoring/tailor_eval.py` and `tests/test_tailoring_eval.py`. `--live` needs
 `--max-spend`, a hard cap checked before every job. See `QUICK_REFERENCE.md`.
 
+First live sweep (`reports/step2_7_tier_eval_run1.md`, 36 calls, $0.673 of a $3.00 cap; the dry run had
+estimated $2.01 because it assumes about 4,000 output tokens per answer, and real answers were
+about a quarter of that):
+
+- All three configurations passed the fact checker on 12 of 12 jobs on the first attempt, with full
+  must-have coverage and no forbidden term.
+- Cost per resume: Sonnet medium $0.0103, Sonnet high $0.0103 (high effort bought nothing here),
+  Opus medium $0.0355.
+- Only `min_length_compliance` separated them. Sonnet at both efforts passed it on 11 of 12 jobs,
+  each time on one summary of 34 words against the pinned minimum of 35. The prompt asks for "2 to
+  3 sentences" and never states the word range; Sonnet's summaries ran 34 to 41 words, Opus's 39 to
+  63 in the six cached answers read. That is a prompt-versus-bound mismatch, not a fact error.
+- By the pinned rule (the cheapest configuration that meets every threshold) the winner is Opus at
+  medium effort, which is already the strong tier's configured default. Twelve jobs and one run each
+  is a smoke-level comparison.
+
+Second sweep, after rule 7 of the prompt stated the summary range ("2 to 3 sentences and 35 to 85
+words in total"): Sonnet at medium and high effort only (`reports/step2_7_tier_eval.md`, 24 calls,
+$0.247 of a $1.00 cap):
+
+- Both configurations met every pinned threshold: 12 of 12 passed the checker on the first attempt,
+  full must-have coverage, no forbidden term, and length compliance 12 of 12. Summaries ran 37 to 47
+  words (none under 35), where the first sweep's Sonnet summaries had run 34 to 41.
+- Cost per resume: medium $0.0104, high $0.0101, so by the pinned rule the winner is Sonnet at high
+  effort (Opus cost $0.0355 in the first sweep and was not re-run under rule 7).
+- That margin is an artifact of order. The configuration that runs first pays the one cache write
+  (3,046 tokens, about $0.0073 more than reading them), and the second reads the entry the first
+  wrote even at another effort (the ledger shows no cache write on the high run). Counted as if
+  every call had read the cache, medium costs $0.0098 and high $0.0101 per resume (first sweep:
+  $0.0097 and $0.0103). The two are equal on every pinned metric, and medium is $0.0003 to $0.0006
+  per resume cheaper like for like. The rule's choice of high is a statement about order, so the
+  default effort is the owner's decision.
+- A pass after a prompt change, on the same twelve jobs, is weaker evidence than a pass on a fresh
+  set, and no threshold was changed.
+
 ## 8. Known limits and what is unverified
 
 - Run live so far: four standard-tier calls on two real job records (two pairs, about $0.09 in
   total). The prompt cache works (a prefix of about 7,000 tokens was written, then read) and, after
   rule 6 of the prompt was rewritten, every relevant job was placed in both runs of the second pair.
   That is a smoke check on one resume, not a measurement.
-- Never run live: the strong-tier escalation path, the fallback models, and the checker's
-  false-positive rate on a model's paraphrases are unmeasured.
+- Measured twice, on synthetic data: in the live sweeps the checker accepted all 60 first answers (36
+  in the first, 24 in the second), so it was not seen rejecting a truthful paraphrase. Fabrication
+  is covered by the unit tests, not by those sweeps.
+- Never run live: the strong-tier escalation path and the fallback models.
 - A bare year-like number ("2000 users") is read as a year; a number right after a technology name
   ("Redis 10") is read as a version.
 - A technology the checker has never heard of is caught only if the posting names it, it is in the
@@ -184,7 +221,9 @@ thresholds pinned in `tailoring/tailor_eval.py` and `tests/test_tailoring_eval.p
   Fix the source file and rebuild the facts.
 - `refusing to write ... not git-ignored`: use `--out-dir` with a git-ignored directory.
 - Every run shows a cache write and no cache read: compare the `prefix` hash between runs. Changed
-  facts, a changed `RULES`, or a changed `--effort` all change the cache key.
+  facts or a changed `RULES` change the provider's cache entry. A changed `--effort` does not (the
+  live sweeps showed a high-effort run reading the prefix a medium-effort run had written), but it
+  does miss the toolkit's local answer cache.
 - A key exported in your shell outranks `.env`. The CLI warns when it sees one; use
   `env -u ANTHROPIC_API_KEY python3 tailor_resume.py ...` to use the file.
 

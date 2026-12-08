@@ -54,7 +54,7 @@ STORE = fx.loads(fx.dumps(fx.to_document(PARSED, {"master_resume.md": RESUME, "p
 # The cached prefix for the synthetic facts. If this fails, the bytes the model reads changed:
 # that is sometimes the point (a rules edit), but it also means every cached prefix is rewritten
 # at the cache-write price, so update the pin on purpose and read the diff first.
-PINNED_PREFIX_SHA256 = "5c91dc6622ffbe18faea31d72c46e5b1d11158672de63036a098dcc5d4edbda7"
+PINNED_PREFIX_SHA256 = "c33c9f05803f84ace8f9726a379c509e1c874307e56b0bdcd3d10d79763ca2df"
 
 
 def fid(fragment):
@@ -240,6 +240,7 @@ class PromptTests(unittest.TestCase):
         self.assertIn("never stretch a fact or borrow the posting's words", RULES)  # no padding to fill a job
         self.assertNotIn("use only the entries that help", RULES)
         self.assertIn("at most 6 bullets per job and at most 3 project bullets", RULES)  # the eval parses these
+        self.assertIn("2 to 3 sentences and 35 to 85 words in total", RULES)  # rule 7; the eval parses the range
 
     def test_the_task_is_constant_text(self):
         self.assertNotIn("{", TASK)

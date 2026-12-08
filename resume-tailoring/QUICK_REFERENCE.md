@@ -50,7 +50,7 @@ terminal gets paths and counts, not the resume; add `--print` to see it.
 | `--print` | Also print the Markdown. |
 | `--tier strong` | Run the strong tier alone (default: the standard tier first, then the strong tier if the checker rejects it). |
 | `--no-escalate` | Stop after the standard tier instead of falling back to the strong tier. |
-| `--effort low|medium|high` | Reasoning effort for the tier(s) that run. It is part of the prompt-cache key, so change it on purpose. |
+| `--effort low|medium|high` | Reasoning effort for the tier(s) that run. It is part of the toolkit's local cache key, so a changed effort is re-run, not served from the cache; the provider's cached prefix is shared across efforts. |
 
 Exit codes: 0 done, 1 error or no acceptable output, 2 bad usage, 3 skipped by the local gate.
 
@@ -97,7 +97,12 @@ python3 scripts/eval_tailoring.py --live --max-spend 3.00   # SPENDS MONEY: need
 - A sweep the cap stops early is marked INCOMPLETE, selects no winner, and names the configurations
   it never started. Re-run with a higher cap or fewer `--configs`; never loosen a threshold.
 - A live run writes `reports/step2_7_tier_eval.md` (fixture ids, counts and costs only) and one
-  ledger per configuration under `logs/eval_step2_7/<run>/`. The dry run writes neither.
+  ledger per configuration under `logs/eval_step2_7/<run>/`. The dry run writes neither. A run over
+  only some `--configs` overwrites that report (or use `--out`), so move the earlier one first:
+  `reports/step2_7_tier_eval_run1.md` is the first sweep (three configurations, before rule 7 of
+  the prompt stated the summary word range).
+- The configuration that runs first pays the one cache write and later ones read it, even at
+  another effort, so read a cost gap of a few percent between configurations as order, not merit.
 - The pass thresholds (including a mean cost ceiling of $0.12 per passing resume) are pinned in
   `tailoring/tailor_eval.py` and `tests/test_tailoring_eval.py`.
   `--refresh-golden-facts` rebuilds `tests/fixtures/tailoring_golden/facts.golden.json` after a

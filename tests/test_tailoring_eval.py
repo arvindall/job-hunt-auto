@@ -148,6 +148,22 @@ class PinnedTests(unittest.TestCase):
         self.assertEqual(int(re.search(r"at most (\d+) bullets per job", RULES).group(1)), E.LENGTH_BOUNDS["max_bullets_per_job"])
         self.assertEqual(int(re.search(r"at most (\d+) project bullets", RULES).group(1)), E.LENGTH_BOUNDS["max_project_bullets"])
 
+    def test_rule_7_states_the_summary_word_range_the_evaluation_enforces(self):
+        # The first live sweep failed one summary of 34 words against the pinned minimum of 35
+        # because the prompt gave no word range. The range is parsed out of the rules, so the
+        # prompt and the pinned bounds cannot drift apart again.
+        match = re.search(r"7\. summary: 2 to 3 sentences and (\d+) to (\d+) words in total", RULES)
+        self.assertIsNotNone(match, "rule 7 must state the summary word range")
+        self.assertEqual(int(match.group(1)), E.LENGTH_BOUNDS["summary_min_words"])
+        self.assertEqual(int(match.group(2)), E.LENGTH_BOUNDS["summary_max_words"])
+
+    def test_the_prompt_states_no_bullet_word_range(self):
+        # On purpose: a stated minimum of 10 words would push the model to pad a short fact. The
+        # evaluation still checks the bullet bounds; the prompt asks only for one sentence.
+        self.assertEqual(len(re.findall(r"\d+ to \d+ words", RULES)), 1)  # the summary's range only
+        self.assertNotRegex(RULES, r"at least \d+ words")
+        self.assertNotIn(str(E.LENGTH_BOUNDS["bullet_min_words"]) + " to " + str(E.LENGTH_BOUNDS["bullet_max_words"]), RULES)
+
     def test_candidate_configurations(self):
         self.assertEqual(
             [(c.label, c.tier, c.effort) for c in E.CANDIDATE_CONFIGS],

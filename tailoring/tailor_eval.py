@@ -2,8 +2,12 @@
 
 A configuration is a tier and an effort level (for example the standard tier at medium effort).
 Each one runs ALONE over every golden job (`tiers=(tier,)`), so a stronger tier cannot quietly
-rescue a weaker one, and all twelve jobs run on one configuration before the next starts, because
-changing `effort` changes the provider's prompt-cache key.
+rescue a weaker one, and all twelve jobs run on one configuration before the next starts.
+Effort is part of the toolkit's local cache key but not of the provider's cache entry for the
+shared prefix: in both live sweeps the high-effort run read the prefix that the medium-effort run
+had just written. So the configuration that runs first pays the one cache write (about $0.007 on
+the golden facts) and later ones read it, and costs within one sweep differ by about that much
+for that reason alone.
 
 What is measured, per configuration:
 

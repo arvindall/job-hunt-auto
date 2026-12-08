@@ -93,8 +93,10 @@ class AnthropicProvider:
     """Anthropic Messages API adapter for the Claude 5.x lineup.
 
     Never sends sampling parameters (current models reject them); depth of reasoning is set
-    through output_config.effort, which must stay constant per tier to preserve prompt-cache
-    hits. A cacheable context becomes a separate leading user block with a cache breakpoint.
+    through output_config.effort. Keep it constant per tier so results stay comparable and the
+    toolkit's local cache hits; the provider's cache for the static system prefix did not depend
+    on it in two live sweeps. A cacheable context becomes a separate leading user block with a
+    cache breakpoint.
     """
 
     def __init__(

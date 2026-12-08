@@ -167,6 +167,21 @@ class FinderWorkflowFileTests(unittest.TestCase):
         # Its column names are pinned in cases.json (checked by the harness); here, only that it exists.
         self.assertIn("Map Sheets Row", self.nodes)
 
+    def test_adzuna_is_not_asked_to_exclude_support_on_its_own(self):
+        # Adzuna drops any ad that contains an excluded keyword anywhere in its text, so "support" removed
+        # postings that only say "support our customers". what_exclude takes space-separated keywords: a
+        # phrase would be read as separate words, so only single words belong here.
+        code = self.nodes["Generate Searches"]["parameters"]["jsCode"]
+        excludes = dict(re.findall(r"const (\w+Exclude) = '([^']*)';", code))
+        self.assertEqual(set(excludes), {"baseExclude", "backendExclude"})
+        for name, value in excludes.items():
+            with self.subTest(list=name):
+                words = value.split()
+                self.assertNotIn("support", words)
+                self.assertTrue({"php", ".net", "c#", "cobol"} <= set(words))
+        added = set(excludes["backendExclude"].split()) - set(excludes["baseExclude"].split())
+        self.assertEqual(added, {"qa", "sdet"})
+
 
 if __name__ == "__main__":
     unittest.main()

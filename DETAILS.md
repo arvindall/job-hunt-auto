@@ -14,7 +14,7 @@ commands and fixes are in `QUICK_REFERENCE.md`, and the project rules and curren
 1. **Every 5h** (schedule) and **Manual Trigger** both start **Generate Searches**.
 2. **Generate Searches** emits 10 searches: 7 for Canada (4 remote searches with no city, plus
    Toronto twice and Vancouver once) and 3 for India (Hyderabad twice, Bengaluru once). Each carries
-   a `what_exclude` string for Adzuna: `php .net c# cobol`, plus `qa support` on 8 of the 10.
+   a `what_exclude` string for Adzuna: `php .net c# cobol`, plus `qa sdet` on 8 of the 10.
 3. **Adzuna Job Finder** (HTTP) asks Adzuna for page 1 of each search, 10 results, newest first, one
    request every 3 seconds. The keys are read as `$env.Adzuna_App_ID` and `$env.Adzuna_App_Key`.
 4. **Merge Search Metadata** pairs each response with the search that made it (by position).
@@ -117,8 +117,10 @@ volumes:
 `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` is needed. n8n's documentation says it blocks `$env` in
 expressions and the Code node by default (`true`) and allows it only when the value is exactly
 `false`. The finder reads its keys, its sheet and its blocked companies that way. Because any
-workflow can then read every variable in that `.env`, keep only finder settings in it: the model
-keys for the Python toolkit live in the repository's root `.env`, which n8n never sees.
+workflow can then read every variable in the file that `env_file` points at, keep only what n8n
+needs in it (the finder settings, plus a key that a workflow really uses). Do not point `env_file`
+at the repository's root `.env`: it holds the Python toolkit's model keys, and n8n would hand them
+to every workflow.
 
 Start it with `cd n8n-data && docker compose up -d` and open http://localhost:5678.
 
@@ -196,11 +198,14 @@ docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD":/repo:ro \
 
 ## 7. Known limits
 
-- **Adzuna filters first.** `what_exclude` asks Adzuna to leave out any ad containing those words,
-  so on the 8 searches that exclude `qa support`, an ad whose snippet says "support our customers"
-  never reaches this workflow, even though the local filter now accepts it. Dropping `qa support`
-  from `backendExclude` in **Generate Searches** is a decision for the owner; it would let more
-  postings through.
+- **Adzuna filters first.** `what_exclude` asks Adzuna to leave out any ad containing those words
+  anywhere in its text. On the 8 backend searches it carries `qa` and `sdet`, so an ad that only
+  says "partner with QA" never reaches this workflow, even though the local filter judges `qa` on
+  the title. `support` was removed from that list because it dropped ads that only say "support
+  our customers". Adzuna describes the parameter as space-separated keywords, so write single
+  words: a phrase such as `quality assurance` may be read as two separate words and exclude every
+  ad containing "quality" (phrase syntax is untested here). If you edit `backendExclude` in this
+  file, make the same edit in the **Generate Searches** node in n8n, or re-import the workflow.
 - **Only a snippet.** Adzuna returns a snippet of the description, and only page 1 (10 results) of
   each search, so matching works on little text.
 - **The search text counts.** The query is part of the text searched for the backend signal, so any

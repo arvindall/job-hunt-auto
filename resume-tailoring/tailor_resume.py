@@ -157,7 +157,7 @@ def run(
         tailor_tiers = (ModelTier.STANDARD,)
     else:
         tailor_tiers = (ModelTier.STANDARD, ModelTier.STRONG)
-    if args.effort:  # effort is a per-tier setting; changing it changes the prompt-cache key, so it is explicit
+    if args.effort:  # effort is a per-tier setting and part of the local cache key (not the provider's prefix cache), so it is explicit
         environ = {**environ, **{f"LLM_{tier.name}_EFFORT": args.effort for tier in tailor_tiers}}
 
     # --- Everything that can be checked without a model ------------------------------------------

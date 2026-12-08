@@ -38,7 +38,11 @@ a working file the owner uses that is not committed here. **Planned**: designed,
 - **Tier evaluation** (`tailoring/tailor_eval.py`, `scripts/eval_tailoring.py`). A 12-job synthetic
   golden set plus one injection fixture, with thresholds pinned in code and in a test before any
   live run. `--live` requires `--max-spend`, a hard cap enforced before every job. The live sweep
-  has not been run.
+  ran twice. The first ($0.67 of a $3.00 cap, 36 calls): every first answer passed the fact
+  checker, and only Opus met every pinned threshold, because Sonnet's summary was one word under
+  the 35-word minimum on one job per configuration. After the prompt stated the word range, the
+  second ($0.25 of a $1.00 cap, 24 calls, Sonnet only) had both efforts meet every threshold, at
+  about $0.010 a resume. Both reports are in `reports/`.
 - **Job finder** (`workflows/job_finder_scrorer_v2/`). An n8n workflow that searches Adzuna every
   five hours, filters and scores with plain JavaScript (no model, no cost) and appends the promising
   postings to a Google Sheet. Its prefilter matches whole words (`java` is not `javascript`, `intern`
@@ -79,8 +83,10 @@ It does not, and this is not a "zero hallucination" claim:
 
 - It only compares claims with the facts file, which is only as good as the resume and project
   notes it was built from.
-- Verbatim text is the easy case. The false-positive rate on a model's paraphrases is unknown until
-  a live run.
+- Verbatim text is the easy case. On the synthetic golden set the checker rejected none of the 60
+  first answers a real model gave, so it has not been seen rejecting a truthful paraphrase; that
+  is one small measurement, not a guarantee on real resumes. Fabrication is covered by unit tests
+  with injected fabrications, not by those sweeps.
 - A bare year-like number ("2000 users") is read as a year, and a number right after a technology
   name ("Redis 10") is read as a version.
 - A technology the checker has never heard of is caught only if the posting names it, it is in the
