@@ -9,7 +9,7 @@ from unittest import mock
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_public_data.py"
 sys.path.insert(0, str(SCRIPT.parent))
 
-from check_public_data import DEFAULT_TERMS_FILE, configured_terms, findings_for_text, scan
+from check_public_data import DEFAULT_TERMS_FILE, configured_terms, findings_for_text, normalise_term, scan
 
 
 class PublicDataScrubTests(unittest.TestCase):
@@ -47,6 +47,71 @@ class PublicDataScrubTests(unittest.TestCase):
         findings = findings_for_text("Candidate Name", ["something else", "candidate name"])
         self.assertEqual(findings, ["configured personal term #2"])
         self.assertNotIn("candidate", " ".join(findings).casefold())
+
+
+class WordTermTests(unittest.TestCase):
+    """`word:<term>` matches a term only as a whole word, in any case. A plain line matches anywhere,
+    so a short term (a company's core name) floods the scan with hits inside ordinary words."""
+
+    def hits(self, text: str, *lines: str) -> list[str]:
+        terms = [term for term in map(normalise_term, lines) if term]
+        return findings_for_text(text, terms)
+
+    def test_a_whole_word_matches_in_any_case_and_next_to_punctuation(self) -> None:
+        for text in ("ant", "Ant colony", "an ANT.", "(ant)", "ant-farm", "red,ant,black", "the\nant\n", "x ant"):
+            with self.subTest(text=text):
+                self.assertEqual(self.hits(text, "word:ant"), ["configured personal term #1"])
+
+    def test_the_same_letters_inside_a_longer_word_do_not_match(self) -> None:
+        # An underscore, a digit and an accented letter all count as part of a word.
+        for text in ("pantry", "giant", "antler", "ant_farm", "_ant", "ant2", "2ant", "Plants", "\u00e9ant"):
+            with self.subTest(text=text):
+                self.assertEqual(self.hits(text, "word:ant"), [])
+
+    def test_a_plain_line_still_matches_inside_words(self) -> None:
+        self.assertEqual(self.hits("pantry", "ant"), ["configured personal term #1"])
+
+    def test_numbering_counts_word_and_plain_lines_together(self) -> None:
+        lines = ("word:ant", "zebra", "word:Bee")
+        self.assertEqual(self.hits("Ant, zebra, BEE", *lines), [f"configured personal term #{n}" for n in (1, 2, 3)])
+        self.assertEqual(self.hits("plants, zebras", *lines), ["configured personal term #2"])  # plain matches inside zebras
+        self.assertEqual(self.hits("a bee", *lines), ["configured personal term #3"])
+
+    def test_punctuation_in_a_word_is_literal(self) -> None:
+        self.assertEqual(self.hits("Acme Ltd.", "word:ltd."), ["configured personal term #1"])
+        self.assertEqual(self.hits("Acme Ltd. is hiring", "word:ltd."), ["configured personal term #1"])
+        self.assertEqual(self.hits("Acme Ltdx", "word:ltd."), [])  # a dot is a dot, not any character
+        self.assertEqual(self.hits("Acme Ltd.com", "word:ltd."), [])  # followed by a word character
+        self.assertEqual(self.hits("a+b", "word:a+b"), ["configured personal term #1"])
+        self.assertEqual(self.hits("aab", "word:a+b"), [])  # a plus is a plus, not a repeat
+
+    def test_a_word_line_may_hold_several_words(self) -> None:
+        self.assertEqual(self.hits("The ACME Corp.", "word:acme corp"), ["configured personal term #1"])
+        self.assertEqual(self.hits("Acme Corporation", "word:acme corp"), [])
+
+    def test_the_prefix_is_case_insensitive_and_spaces_around_the_word_are_ignored(self) -> None:
+        self.assertEqual(normalise_term("Word:Ant"), "word:ant")
+        self.assertEqual(normalise_term("  WORD:   Bee   "), "word:bee")
+        self.assertEqual(normalise_term("word:cat"), "word:cat")
+        self.assertEqual(self.hits("a bee", "  WORD:   Bee   "), ["configured personal term #1"])
+
+    def test_an_empty_word_is_dropped_and_never_matches_everything(self) -> None:
+        self.assertIsNone(normalise_term("word:"))
+        self.assertIsNone(normalise_term("WORD:   "))
+        self.assertIsNone(normalise_term("   "))
+        self.assertEqual(self.hits("anything at all", "word:", "word:   "), [])
+
+    def test_only_a_leading_prefix_counts(self) -> None:
+        self.assertEqual(normalise_term("keyword:ant"), "keyword:ant")  # a plain line that happens to contain it
+        self.assertEqual(normalise_term("sword:fish"), "sword:fish")
+        self.assertEqual(self.hits("xkeyword:antx", "keyword:ant"), ["configured personal term #1"])
+
+    def test_words_are_read_from_the_file_and_from_the_environment_variable(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "terms.txt"
+            path.write_text("# a comment\nWord:Ant\n\nplain Term\nword:\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"PUBLIC_SCRUB_TERMS": "word:Cat, dog,word:"}, clear=True):
+                self.assertEqual(configured_terms(path), ["word:cat", "dog", "word:ant", "plain term"])
 
 
 class TermsFileTests(unittest.TestCase):
@@ -132,11 +197,39 @@ class TermsFileTests(unittest.TestCase):
         self.assertIn(f"{DEFAULT_TERMS_FILE}: the personal-terms file is tracked by git", result.stderr)
         self.assertNotIn("candidate", (result.stdout + result.stderr).casefold())
 
-    def test_the_real_repository_ignores_the_terms_file_and_does_not_track_it(self) -> None:
+    def test_a_word_line_flags_the_whole_word_and_not_the_same_letters_inside_other_words(self) -> None:
+        self.track("hit.md", "A Zebra crossing.")
+        self.track("quiet.md", "Zebras graze and the zebrafish swim.")
+        self.terms("word:Zebra\n")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("hit.md: configured personal term #1", result.stderr)
+        self.assertNotIn("quiet.md", result.stderr)
+        self.assertNotIn("zebra", (result.stdout + result.stderr).casefold())
+
+    def test_a_tree_with_the_letters_only_inside_other_words_passes_and_the_word_line_is_counted(self) -> None:
+        self.track("quiet.md", "Zebras graze.")
+        self.terms("word:zebra\n")
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("Public-data scrub passed (1 personal term checked).", result.stdout)
+        self.assertEqual(result.stderr, "")
+
+    def test_a_terms_file_of_empty_word_lines_checks_nothing_and_says_so(self) -> None:
+        self.track("notes.md", "Anything at all.")
+        self.terms("word:\nWORD:   \n")  # an empty pattern would match every file, so these are dropped
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("0 personal terms checked", result.stdout)
+        self.assertIn("names and employers were NOT checked", result.stderr)
+
+    def test_the_real_repository_ignores_the_terms_file_and_its_backups_and_does_not_track_it(self) -> None:
         repo = SCRIPT.parents[1]
         ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "--", DEFAULT_TERMS_FILE]).returncode
+        backup_ignored = subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "--", DEFAULT_TERMS_FILE + ".bak"]).returncode
         tracked = subprocess.run(["git", "-C", str(repo), "ls-files", "--error-unmatch", DEFAULT_TERMS_FILE], capture_output=True).returncode
         self.assertEqual(ignored, 0)
+        self.assertEqual(backup_ignored, 0)  # a copy of the terms must never show up as publishable
         self.assertNotEqual(tracked, 0)
 
 

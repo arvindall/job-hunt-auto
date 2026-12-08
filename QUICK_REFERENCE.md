@@ -175,7 +175,8 @@ const allowTech = [
 ### Block specific companies
 
 ```javascript
-const denyCompany = ['tcs', 'infosys', 'wipro', 'cognizant'];
+// Example names only. Keep your real list in the n8n node, not in this public repo.
+const denyCompany = ['acme', 'globex', 'initech', 'hooli'];
 
 if (company && denyCompany.some(c => company.includes(c))) continue;
 ```

@@ -35,7 +35,7 @@ resume-tailoring/sample_tailored_resume_*.md
 resume-tailoring/archive/
 resume-tailoring/private/
 resume-tailoring/*.local.md
-public-scrub-terms.local.txt
+public-scrub-terms.local.txt*
 
 # Root-level private working materials.
 /master_resume*.md
